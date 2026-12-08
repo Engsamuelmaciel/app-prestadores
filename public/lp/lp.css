@@ -49,7 +49,7 @@ a{color:inherit}.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
 .rec h3{margin:0 0 8px;font-size:20px}.rec p{margin:0;color:#bdb8ae}
 .sel{display:inline-block;margin-bottom:12px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border-radius:20px;padding:4px 10px;background:rgba(227,165,49,.15);color:var(--ouro)}
 .sel.logo-ok{background:rgba(60,207,122,.15);color:var(--verde)}
-.planos{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.planos{display:grid;grid-template-columns:minmax(0,420px);justify-content:center;gap:16px;margin-top:40px}
 @media(max-width:860px){.planos{grid-template-columns:1fr}}
 .plano{background:var(--p2);border:1px solid var(--linha);border-radius:var(--raio);padding:26px}
 .plano.top{border-color:var(--ouro);box-shadow:0 0 0 1px var(--ouro) inset}

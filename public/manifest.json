@@ -1,6 +1,6 @@
 {
-  "name": "App do Prestador",
-  "short_name": "Prestador",
+  "name": "Prestize",
+  "short_name": "Prestize",
   "description": "Saiba se o serviço compensa e quanto sobrou.",
   "start_url": "/",
   "scope": "/",

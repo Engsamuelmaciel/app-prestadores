@@ -38,7 +38,7 @@ if ($("u-saida")) {
   $("t-copiar").addEventListener("click", () => copiar($("t-texto").value));
   if (navigator.share) {
     $("u-compartilhar").hidden = false;
-    $("u-compartilhar").addEventListener("click", () => navigator.share({ title: "App do Prestador", url: link() }).catch(() => {}));
+    $("u-compartilhar").addEventListener("click", () => navigator.share({ title: "Prestize", url: link() }).catch(() => {}));
   }
   atualizar();
 }

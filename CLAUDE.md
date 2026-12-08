@@ -1,6 +1,6 @@
 # App para prestadores de serviço — contexto do projeto
 
-Nome em aberto (usar `{{NOME_APP}}`; na tela, "App do Prestador" provisório, constante `NOME_APP` em `public/app.js`). Responder sempre em português do Brasil; o responsável (Samuel) não é programador e usa principalmente o celular: explicar em linguagem simples.
+Nome em aberto (usar `{{NOME_APP}}`; na tela, "Prestize" provisório, constante `NOME_APP` em `public/app.js`). Responder sempre em português do Brasil; o responsável (Samuel) não é programador e usa principalmente o celular: explicar em linguagem simples.
 
 Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempre; da seção 7 só a fatia pedida). Cada fatia termina com relatório (seção 9) e PARA esperando aprovação.
 
@@ -121,3 +121,7 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - Recorrência (`agenda_eventos.grupo_id`): ao marcar serviço, "Repetir" semanal/quinzenal/mensal, 2–12 vezes; conflito de horário em qualquer data = 409 (salvo `ignorar_conflito`); mensal com valor pode criar conta a receber parcelada (`/contas`). "Cancelar este e os próximos da série" = `POST /api/agenda/:id/serie` (motivo obrigatório; só 'agendado'). A agenda lista no máx. 62 dias por consulta.
 - Fotos do serviço (`imagens.servico_id/momento/copia_id`; `rotasFotosServico` em `src/imagens.js`): antes/durante/depois, até 40 por serviço, PRIVADAS (Cache-Control private). "Mostrar na minha página" COPIA a foto (uso 'pagina') para o rascunho da galeria (máx. 12 itens; exige página criada) — só aparece ao público depois de publicar a página.
 - Testes: 69 automáticos; navegador local (390 e 1366 px): série mensal + contas, pedido manual, foto antes no atendimento, sem erros de console nem rolagem lateral. NÃO verificado na URL publicada (inacessível do sandbox).
+
+## Nome e plano (decisão do responsável, 08/12/2026)
+- Nome do app: **Prestize** (constante `NOME_APP` em `public/app.js`, manifesto, página de divulgação). A conferir: domínio e marca no INPI.
+- Plano ÚNICO de R$ 99,90/mês (teste de 7 dias grátis na página de divulgação). AINDA NÃO existe cobrança, gateway nem bloqueio por assinatura no app: só o texto na página.

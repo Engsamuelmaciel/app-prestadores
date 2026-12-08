@@ -1,6 +1,6 @@
 import { paraCentavos, paraBp, valorHora, formatarReais, formatarPct, reaisParaCampo } from "/dinheiro.js";
 
-const NOME_APP = "App do Prestador";   // provisório: o nome definitivo ainda não foi escolhido
+const NOME_APP = "Prestize";   // nome definitivo: Prestize
 const raiz = document.getElementById("app");
 const estado = { eu: null, aba: "inicio", clientes: null, catalogo: null, q: "" };
 let csrf = "";

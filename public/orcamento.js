@@ -65,7 +65,7 @@ function desenhar(o) {
     comoPagar(o),
     h("div", { class: "oc-acoes" }, o.status === "enviado" ? [aprovar, recusar] : h("p", { class: "oc-card", text: msg }), wa, erro,
       h("button", { class: "oc-btn nao-imp", type: "button", text: "Imprimir / salvar PDF", onclick: () => window.print() })),
-    h("p", { class: "oc-rodape" }, "Gerado pelo App do Prestador")].filter(Boolean));
+    h("p", { class: "oc-rodape" }, "Gerado pelo Prestize")].filter(Boolean));
 }
 (async () => {
   if (!token) return raiz.replaceChildren(h("div", { class: "oc-erro", text: "Link inválido." }));

@@ -144,7 +144,9 @@ function telaPrimeiraVez() {
   raiz.replaceChildren(h("div", { class: "auth" }, h("div", { class: "card" },
     h("div", { class: "marca", "aria-hidden": "true", text: "P" }),
     h("div", {}, h("h1", { text: "Vamos acertar seus números" }), h("p", { text: "São 4 respostas. Com elas o app calcula quanto vale a sua hora." })),
-    formParametros(estado.eu.parametros, null, "Começar a usar"))));
+    formParametros(estado.eu.parametros, null, "Começar a usar"),
+    h("p", { class: "muted", text: "Só a calculadora de preço usa esses números. Agenda, orçamentos e financeiro funcionam sem eles." }),
+    h("button", { class: "btn sec bloco", type: "button", text: "Pular por agora", onclick: async ev => { ev.target.disabled = true; try { await api("/parametros", "PUT", { ganho_mensal_centavos: 0, horas_mes: 120, imposto_bp: 0, margem_bp: 2000 }); await carregar(); desenhar(); } catch (e) { ev.target.disabled = false; aviso(e.message); } } }))));
 }
 
 // ---------- casca ----------

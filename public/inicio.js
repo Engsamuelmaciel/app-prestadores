@@ -64,7 +64,7 @@ export function montarInicio(cx, d) {
 
   // --- primeiros passos (some quando tudo estiver feito) ---
   const nc = estado.clientes?.length, ns = estado.catalogo?.length;
-  const passos = [["Acertar seus números", true, null], ["Cadastrar seu primeiro cliente", nc > 0, () => cx.irPara("clientes")], ["Cadastrar um serviço de tabela", ns > 0, () => cx.irPara("servicos")], ["Publicar sua página", !!eu.negocio.pagina_publicada, () => cx.irPara("pagina")]];
+  const passos = [["Acertar seus números", p.ganho_mensal_centavos > 0, () => cx.irPara("ajustes")], ["Cadastrar seu primeiro cliente", nc > 0, () => cx.irPara("clientes")], ["Cadastrar um serviço de tabela", ns > 0, () => cx.irPara("servicos")], ["Publicar sua página", !!eu.negocio.pagina_publicada, () => cx.irPara("pagina")]];
   const faltam = passos.filter(x => !x[1]);
   const primeiros = faltam.length && nc !== undefined ? h("section", { class: "card" }, h("h2", { text: "Primeiros passos" }),
     h("ul", { class: "passos" }, passos.map(([t, feito, fn]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), fn && !feito ? h("button", { class: "linkbtn", type: "button", onclick: fn }, t) : h("span", { text: t }))))) : null;

@@ -12,6 +12,7 @@ export function montarCalculadora(cx) {
   const { h, ic, campo, eu } = cx, p = eu.parametros;
   const vh = valorHora(p.ganho_mensal_centavos, p.horas_mes);
   const f = h("form", { class: "form", novalidate: true },
+    vh ? null : h("div", { class: "erro", text: "Você ainda não definiu quanto quer ganhar. Sem isso a sua hora não entra no preço: abra Mais › Ajustes." }),
     h("p", { class: "muted", text: `Sua hora vale ${formatarReais(vh)} · imposto ${formatarPct(p.imposto_bp)} · margem ${formatarPct(p.margem_bp)}` }),
     campo("Horas de trabalho", "k-h", { inputmode: "decimal", placeholder: "2 ou 2,5" }, "Quanto tempo você acha que leva."),
     h("div", { class: "grade2" },

@@ -66,7 +66,7 @@ main { padding: 16px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px
   .nav { top: 0; right: auto; width: 96px; height: auto; grid-template-columns: 1fr; align-content: start; padding-top: 88px; border-top: 0; border-right: 1px solid var(--line); }
   .nav button { min-height: 72px; }
   .topo, main { margin-left: 96px; }
-  main { margin-left: calc(96px + max(0px, (100% - 96px - 720px) / 2)); padding-bottom: 96px; }
+  main { margin-left: calc(96px + max(0px, (100% - 96px - 1120px) / 2)); padding-bottom: 96px; }
 }
 
 /* ---- componentes ---- */
@@ -95,7 +95,7 @@ main { padding: 16px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px
 .btn.mini { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 12px; }
 .fab { position: fixed; right: 16px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); z-index: 4; min-height: 56px; border-radius: 999px; padding: 0 22px 0 18px;
   box-shadow: 0 8px 24px rgba(15,118,110,.35); }
-@media (min-width: 900px) { .fab { bottom: 24px; right: max(24px, calc((100% - 96px - 720px) / 2)); } }
+@media (min-width: 900px) { .fab { bottom: 24px; right: max(24px, calc((100% - 96px - 1120px) / 2)); } }
 
 .campo { display: grid; gap: 6px; }
 .campo > label { font-weight: 700; font-size: .92rem; }
@@ -153,7 +153,7 @@ dialog[open] { animation: sobe .22s cubic-bezier(.2,.8,.2,1); }
 .toast button { margin-left: auto; background: none; border: 0; color: inherit; font-weight: 800; text-decoration: underline; min-height: 44px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 button.corpo { background: none; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; min-height: 44px; display: block; }
-@media (min-width: 900px) { .topo { padding-left: max(16px, calc((100vw - 96px - 720px) / 2 + 16px)); } }
+@media (min-width: 900px) { .topo { padding-left: max(16px, calc((100vw - 96px - 1120px) / 2 + 16px)); } }
 
 /* ---------- editor da página (vitrine) ---------- */
 main.larga { max-width: 1180px; }
@@ -325,3 +325,11 @@ select.entrada { appearance: auto; }
 .ini-stat b { font-size: 1.25rem; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; white-space: nowrap; } .chk input { width: 20px; height: 20px; }
 .li-n.lc-concl { grid-template-columns: 1fr 1.2fr auto; } .linha-item > b { font-size: .95rem; }
+
+/* desktop: aproveitar a largura */
+@media (min-width: 900px) { main { max-width: 1120px; padding-inline: 24px; } }
+@media (min-width: 1000px) {
+  .lista { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  main:has(.ini-hero) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  main:has(.ini-hero) > .ini-saud, main:has(.ini-hero) > .ini-hero, main:has(.ini-hero) > .ini-atalhos, main:has(.ini-hero) > .selo { grid-column: 1 / -1; }
+}

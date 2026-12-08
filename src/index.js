@@ -126,7 +126,7 @@ async function eu(db, s) {
 
 async function salvarParametros(req, db, s) {
   const b = await lerJson(req);
-  const ganho = inteiro(b.ganho_mensal_centavos, 1, 99_999_999_99, "Ganho mensal desejado");
+  const ganho = inteiro(b.ganho_mensal_centavos, 0, 99_999_999_99, "Ganho mensal desejado");
   const horas = inteiro(b.horas_mes, 1, 744, "Horas produtivas por mês");
   const imposto = inteiro(b.imposto_bp, 0, 9999, "Imposto");
   const margem = inteiro(b.margem_bp, 0, 9999, "Margem");

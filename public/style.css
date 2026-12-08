@@ -343,3 +343,24 @@ select.entrada { appearance: auto; }
   body:has(.recibo) .topo, body:has(.recibo) main, body:has(.recibo) .nav, body:has(.recibo) .fab, body:has(.recibo) .toast, .nao-imprimir, dialog header { display: none !important; }
   dialog:has(.recibo) { position: static; box-shadow: none; max-height: none; max-width: none; width: 100%; margin: 0; border-radius: 0; overflow: visible; }
 }
+
+/* orçamentos, calculadora e atendimento na tela inicial */
+.oc-intro { display: grid; gap: 10px; } .oc-intro h2 { font-size: 1.1rem; }
+.oc-passos { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; counter-reset: p; }
+.oc-passos li { counter-increment: p; display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.oc-passos li::before { content: counter(p); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); font-size: .75rem; }
+.oc-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; } @media (min-width: 720px) { .oc-kpis { grid-template-columns: repeat(4, 1fr); } }
+.oc-kpi { display: grid; gap: 2px; border-left: 4px solid var(--line); } .oc-kpi.azul { border-left-color: #3b82f6; } .oc-kpi.verde { border-left-color: var(--brand); }
+.oc-kpi b { font-size: 1.15rem; font-variant-numeric: tabular-nums; } .oc-kpi small { color: var(--muted); }
+.chip-n { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(0,0,0,.08); font-size: .75rem; } .chip[aria-pressed="true"] .chip-n { background: rgba(255,255,255,.25); }
+.oc-item { border-left: 4px solid var(--line); } .oc-item.st-aprovado { border-left-color: var(--brand); } .oc-item.st-enviado { border-left-color: #3b82f6; } .oc-item.st-recusado, .oc-item.st-expirado { border-left-color: var(--danger); }
+.sub.alerta { color: var(--danger); font-weight: 600; } .vazio-itens { padding: 10px 0; }
+.oc-barra { width: 100%; height: 14px; border-radius: 7px; overflow: hidden; display: block; margin: 8px 0; }
+.oc-barra .c1, .oc-leg i.c1 { fill: #0f766e; background: #0f766e; } .oc-barra .c2, .oc-leg i.c2 { fill: #3b82f6; background: #3b82f6; } .oc-barra .c3, .oc-leg i.c3 { fill: #f59e0b; background: #f59e0b; }
+.oc-barra .c4, .oc-leg i.c4 { fill: #8b5cf6; background: #8b5cf6; } .oc-barra .c5, .oc-leg i.c5 { fill: #ef4444; background: #ef4444; } .oc-barra .c6, .oc-leg i.c6 { fill: #22c55e; background: #22c55e; }
+.oc-leg { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .oc-leg li { display: flex; align-items: center; gap: 8px; font-size: .9rem; } .oc-leg li span { flex: 1; } .oc-leg i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.ini-atend { border: 2px solid var(--brand); } .ini-atend h2 { display: flex; align-items: center; gap: 8px; }
+.ini-ponto { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.25); }
+.ini-ag .atendendo button { border-left-color: #22c55e; background: rgba(34,197,94,.1); }
+@media (min-width: 1000px) { main:has(.ini-hero) > .ini-atend { grid-column: 1 / -1; } }
+.li-n.dois { grid-template-columns: 1fr auto; }

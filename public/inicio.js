@@ -32,6 +32,11 @@ export function montarInicio(cx, d) {
     atalho("doc", "Novo orçamento", () => cx.novoOrcamento()), atalho("cal", "Marcar serviço", () => cx.marcar(d.hoje)),
     atalho("coin", "Registrar entrada", () => cx.lancar("entrada")), atalho("calc", "Calculadora", ir("calculadora")));
 
+  // --- em atendimento agora (qual compromisso está sendo atendido) ---
+  const atend = d.atendimentos.length ? h("section", { class: "card ini-atend" }, h("h2", {}, h("span", { class: "ini-ponto", "aria-hidden": "true" }), "Em atendimento agora"),
+    h("ul", { class: "ini-ag" }, d.atendimentos.map(a => h("li", {}, h("button", { type: "button", onclick: () => cx.verServico(a.id, () => cx.recarregarAba()) }, h("div", { class: "corpo" }, h("b", { text: a.titulo }),
+      h("small", { text: [a.cliente_nome, a.codigo, a.custos ? `gasto até agora ${formatarReais(a.gasto_centavos)}` : null].filter(Boolean).join(" · ") })), h("span", { class: "ini-seta", "aria-hidden": "true", text: "›" })))))) : null;
+
   // --- atenção ---
   const linhas = [];
   const aviso = (cls, titulo, sub, fn) => linhas.push(h("button", { class: "ini-aviso " + cls, type: "button", onclick: fn }, h("i", { "aria-hidden": "true" }), h("div", { class: "corpo" }, h("b", { text: titulo }), h("span", { text: sub })), h("span", { class: "ini-seta", "aria-hidden": "true", text: "›" })));
@@ -39,7 +44,6 @@ export function montarInicio(cx, d) {
   if (f.atrasadas_receber.qtd) aviso("vermelho", plural(f.atrasadas_receber.qtd, "conta a receber atrasada", "contas a receber atrasadas"), formatarReais(f.atrasadas_receber.total) + " esperando por você", irContas("receber", "atrasada"));
   if (f.atrasadas_pagar.qtd) aviso("vermelho", plural(f.atrasadas_pagar.qtd, "conta a pagar atrasada", "contas a pagar atrasadas"), formatarReais(f.atrasadas_pagar.total) + " para pagar", irContas("pagar", "atrasada"));
   if (d.pedidos_novos) aviso("laranja", plural(d.pedidos_novos, "pedido novo da sua página", "pedidos novos da sua página"), "Responda logo para não perder o cliente", ir("pagina", () => { estado.abaPagina = "pedidos"; }));
-  if (d.servicos_andamento) aviso("azul", plural(d.servicos_andamento, "serviço em andamento", "serviços em andamento"), "Conclua para ver o lucro real", ir("trabalhos"));
   if (o.aprovados_sem_cobranca.qtd) aviso("laranja", plural(o.aprovados_sem_cobranca.qtd, "orçamento aprovado sem cobrança", "orçamentos aprovados sem cobrança"), formatarReais(o.aprovados_sem_cobranca.total) + " ainda não viraram contas a receber", ir("orcamentos", () => { estado.filtroOrc = "aprovado"; }));
   if (o.aguardando.qtd) aviso("azul", plural(o.aguardando.qtd, "orçamento aguardando resposta", "orçamentos aguardando resposta"), formatarReais(o.aguardando.total) + (o.vencendo_3_dias ? ` · ${o.vencendo_3_dias} vence${o.vencendo_3_dias > 1 ? "m" : ""} em até 3 dias` : ""), ir("orcamentos", () => { estado.filtroOrc = "enviado"; }));
   const atencao = h("section", { class: "card ini-atencao" }, h("h2", { text: "Pede sua atenção" }),
@@ -49,9 +53,9 @@ export function montarInicio(cx, d) {
   const ag = d.agenda.hoje, agora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16), prox = ag.find(e => e.hora >= agora);
   const agenda = h("section", { class: "card ini-agenda" },
     h("div", { class: "linha-sp" }, h("h2", { text: "Hoje na agenda" }), h("button", { class: "btn link", type: "button", text: "Abrir agenda", onclick: ir("agenda", () => { estado.ag = { ...(estado.ag || {}), vista: "dia", dia: d.hoje }; }) })),
-    ag.length ? h("ul", { class: "ini-ag" }, ag.slice(0, 4).map(e => h("li", { class: e === prox ? "prox" : e.hora < agora ? "passou" : "" },
+    ag.length ? h("ul", { class: "ini-ag" }, ag.slice(0, 4).map(e => h("li", { class: (e.sv_status === "andamento" ? "atendendo " : "") + (e === prox ? "prox" : e.hora < agora ? "passou" : "") },
       h("button", { type: "button", onclick: ir("agenda", () => { estado.ag = { ...(estado.ag || {}), vista: "dia", dia: d.hoje }; }) }, h("b", { text: e.hora }),
-        h("div", { class: "corpo" }, h("span", { text: e.titulo }), h("small", { text: [e.tipo === "bloqueio" ? "Bloqueado" : e.cliente_nome, durTxt(e.duracao_min)].filter(Boolean).join(" · ") })))))) :
+        h("div", { class: "corpo" }, h("span", { text: e.titulo }), h("small", { text: [e.sv_status === "andamento" ? "Em atendimento" : null, e.tipo === "bloqueio" ? "Bloqueado" : e.cliente_nome, durTxt(e.duracao_min)].filter(Boolean).join(" · ") })))))) :
       h("p", { class: "muted", text: "Dia livre. Que tal marcar um serviço?" }),
     ag.length > 4 ? h("p", { class: "muted", text: `e mais ${ag.length - 4} hoje` }) : null,
     d.agenda.amanha ? h("p", { class: "muted ini-amanha", text: `Amanhã: ${plural(d.agenda.amanha, "serviço", "serviços")}` }) : null,
@@ -70,6 +74,6 @@ export function montarInicio(cx, d) {
     h("ul", { class: "passos" }, passos.map(([t, feito, fn]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), fn && !feito ? h("button", { class: "linkbtn", type: "button", onclick: fn }, t) : h("span", { text: t }))))) : null;
   const dias = Math.max(0, Math.ceil((new Date(eu.negocio.fim_teste) - Date.now()) / 86400000));
   return [h("div", { class: "ini-saud" }, h("h2", { text: saud }), h("p", { class: "muted", text: dataTxt[0].toUpperCase() + dataTxt.slice(1) })),
-    hero, atalhos, atencao, agenda, rapidos, primeiros,
+    hero, atalhos, atend, atencao, agenda, rapidos, primeiros,
     h("p", { class: "selo aviso", text: dias ? `Teste grátis: ${dias} ${dias === 1 ? "dia restante" : "dias restantes"}` : "Seu teste grátis terminou" })].filter(Boolean);
 }

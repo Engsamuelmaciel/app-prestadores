@@ -74,3 +74,9 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 ## Registro do serviço, comprovante e ficha do cliente
 - Serviço concluído é um registro: lista com busca (título, cliente, código) e filtro Concluídos; no detalhe, "Emitir comprovante" (número, data, cliente, valor, recebido, falta receber e parcelas; imprimir/PDF e enviar por WhatsApp; texto "não substitui nota fiscal"). Recebido = valor faturado − contas a receber em aberto do serviço. `concluido_em` guarda só a DATA (AAAA-MM-DD): não passar por `new Date` (volta um dia).
 - Ficha do cliente (Mais › Clientes › tocar no cliente; `GET /api/clientes/:id/ficha`): WhatsApp, ligar, totais (serviços feitos, faturado, a receber), próximos compromissos, serviços e orçamentos (abrem o registro), atalhos Novo serviço/orçamento/agenda e editar. "Tela do contato" foi interpretada como esta ficha. 54 testes.
+
+## Orçamentos, calculadora e tela inicial (revisão)
+- Tela inicial: cartão "Em atendimento agora" (serviços em andamento: título, cliente, código, gasto até agora; toca e abre o atendimento) e, na agenda de hoje, o compromisso marcado "Em atendimento". `GET /api/inicio` devolve `atendimentos` (no lugar de `servicos_andamento`).
+- Orçamento novo começa SEM linha vazia: "Serviço avulso" (a pessoa escreve nome e valor) ou "Do meu catálogo"; exige pelo menos um serviço.
+- Tela de Orçamentos: explicação do que é, passos, 4 cartões (aguardando resposta, aprovados no mês, taxa de aprovação, rascunhos), filtros com contagem, cartões com cliente, validade ("vence em N dias") e faixa de cor por situação.
+- Calculadora: introdução em 3 passos, "Outros custos" agora é uma lista (descrição + valor, "Apontar outro custo"; a soma entra na conta) e barra "de que é feito o preço" (hora, materiais, deslocamento, outros, imposto, sobra). Os outros custos não são guardados no orçamento, só a soma (`custo_centavos`).

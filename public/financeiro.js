@@ -145,14 +145,14 @@ function detalheConta(cx, c) {
 }
 
 // ---------- formulários ----------
-function formLancamento(cx, tipoInicial) {
+export function formLancamento(cx, tipoInicial, pre = {}) {
   const { h, api, aviso, folha, campo, val, enviar } = cx; let tipo = tipoInicial;
   const erro = erroBox(h), catSel = h("select", { class: "entrada", id: "l-cat", "aria-label": "Categoria" }), toggle = h("div", { class: "chips", role: "group", "aria-label": "Tipo" });
   const pintar = () => { catSel.replaceChildren(h("option", { value: "", text: "Sem categoria" }), ...CATEGORIAS[tipo].map(c => h("option", { value: c, text: c })));
     toggle.replaceChildren(...[["entrada", "Entrada"], ["saida", "Saída"]].map(([v, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(tipo === v), text: t, onclick: () => { tipo = v; pintar(); } }))); };
-  pintar();
+  pintar(); if (pre.categoria) catSel.value = pre.categoria;
   const fm = h("form", { class: "form", novalidate: true }, toggle,
-    campo("Valor", "l-val", { inputmode: "decimal", prefixo: "R$", placeholder: "0,00" }), campo("Descrição", "l-desc", { maxlength: 100, placeholder: "Ex.: Troca de tomadas — Sr. João" }),
+    campo("Valor", "l-val", { inputmode: "decimal", prefixo: "R$", placeholder: "0,00", value: pre.valor_centavos ? reaisParaCampo(pre.valor_centavos) : "" }), campo("Descrição", "l-desc", { maxlength: 100, value: pre.descricao || "", placeholder: "Ex.: Troca de tomadas — Sr. João" }),
     h("div", { class: "grade2" }, campo("Data", "l-data", { type: "date", value: hojeBr(), max: hojeBr() }),
       h("div", { class: "campo" }, h("label", { for: "l-forma", text: "Forma" }), h("select", { class: "entrada", id: "l-forma" }, Object.entries(FORMAS).map(([k, v]) => h("option", { value: k, text: v }))))),
     h("div", { class: "campo" }, h("label", { for: "l-cat", text: "Categoria" }), catSel));

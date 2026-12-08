@@ -48,3 +48,11 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - Menu: Início | Orçamentos | Financeiro | Clientes | Mais (Minha página, Calculadora, Serviços, Ajustes). O selo de pedidos novos passou para "Mais".
 - Testes: 43 automáticos (6 de financeiro, saldo/parcelas/estorno conferidos à mão) e navegador local (390 e 1366 px): entrada, saída, conta em 3 parcelas, baixa, estorno, relatório com download do CSV, cobrar orçamento. SW `app-v5`.
 - NÃO TEM (decisão): pagamento parcial de uma conta (use parcelas), recorrência automática (aluguel mensal = parcelar em 12), conciliação bancária, comissão, fechamento de mês travado, anexo de comprovante, cobrança automática/Pix/gateway.
+
+## Agenda (fatia 4, parte 1; migração 006; `src/agenda.js`, `public/agenda.js`)
+- Compromissos do prestador (o cliente NÃO agenda sozinho): `agenda_eventos` com tipo serviço ou bloqueio, data/hora (BRT), duração 5–1440 min (termina até a meia-noite), cliente e orçamento opcionais, local, valor combinado opcional. Situações: agendado → concluído | faltou | cancelado (motivo obrigatório); reabrir volta para agendado; só edita agendado. Nada é apagado.
+- CHOQUE DE HORÁRIO: o servidor responde 409 com a lista de conflitos; a tela avisa e oferece "Salvar mesmo assim" (`ignorar_conflito`). Encostar (fim = início) não é choque; cancelado libera o horário; bloqueio conta.
+- Visões: Dia (faixa da semana + linha do tempo com blocos lado a lado quando se sobrepõem e linha do "agora"), Mês (bolinha com a contagem) e Lista (próximos 60 dias). A linha do tempo posiciona por CSSOM (`el.style.top`), não por atributo style (a política de segurança bloqueia o atributo).
+- Ligações: "Lembrar cliente pelo WhatsApp" (texto pronto), "Serviço concluído" oferece registrar o recebimento no caixa (formulário já preenchido), orçamento aprovado tem "Agendar este serviço", cartão "Hoje" no Início.
+- Menu: Início | Agenda | Orçamentos | Financeiro | Mais (Clientes, Página, Calculadora, Serviços, Ajustes). SW `app-v6`. Testes: 47 automáticos (4 de agenda) + navegador 390/1366.
+- Fica para a próxima parte: entidade SERVIÇO com custos previstos×reais e visão de lucro; horário de trabalho/funcionamento; lembrete push; arrastar para remarcar.

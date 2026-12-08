@@ -43,3 +43,5 @@
   Cache-Control: no-cache
 /financeiro-modelo.js
   Cache-Control: no-cache
+/agenda.js
+  Cache-Control: no-cache

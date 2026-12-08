@@ -30,7 +30,7 @@ async function api(caminho, metodo = "GET", corpo) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (r.status === 401 && estado.eu) { estado.eu = null; csrf = ""; desenhar(); }
-    throw new Error(d.erro || "Algo deu errado. Tente de novo.");
+    throw Object.assign(new Error(d.erro || "Algo deu errado. Tente de novo."), { dados: d, status: r.status });
   }
   return d;
 }
@@ -148,8 +148,8 @@ function telaPrimeiraVez() {
 }
 
 // ---------- casca ----------
-const ABAS = [["inicio", "Início", "home"], ["orcamentos", "Orçamentos", "doc"], ["financeiro", "Financeiro", "coin"], ["clientes", "Clientes", "users"], ["mais", "Mais", "sliders"]];
-const PAI = { calculadora: "orcamentos", servicos: "mais", ajustes: "mais", pagina: "mais" };
+const ABAS = [["inicio", "Início", "home"], ["agenda", "Agenda", "cal"], ["orcamentos", "Orçamentos", "doc"], ["financeiro", "Financeiro", "coin"], ["mais", "Mais", "sliders"]];
+const PAI = { calculadora: "orcamentos", servicos: "mais", ajustes: "mais", pagina: "mais", clientes: "mais" };
 function casca(titulo, conteudo, fab, larga, voltar) {
   raiz.replaceChildren(...[
     h("header", { class: "topo" }, voltar ? h("button", { class: "btn sec mini", type: "button", "aria-label": "Voltar", onclick: () => { estado.aba = voltar; desenhar(); window.scrollTo(0, 0); } }, ic("voltar")) : h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
@@ -164,7 +164,7 @@ const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }),
 function desenhar() {
   if (!estado.eu) return telaAuth();
   if (!estado.eu.parametros.configurado) return telaPrimeiraVez();
-  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
+  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, agenda: telaAgenda, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
 }
 
 function telaInicio() {
@@ -181,12 +181,23 @@ function telaInicio() {
     h("section", { class: "card" }, h("strong", { text: "Primeiros passos" }),
       h("ul", { class: "passos" }, passos.map(([t, feito]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), h("span", { text: t }))))),
     estado.eu.pedidos_novos ? h("button", { class: "card item", type: "button", onclick: () => { estado.abaPagina = "pedidos"; estado.aba = "pagina"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: estado.eu.pedidos_novos }), h("div", { class: "rotulo-peq", text: estado.eu.pedidos_novos === 1 ? "pedido de orçamento novo" : "pedidos de orçamento novos" }))) : null,
+    h("div", { id: "ini-ag" }),
     h("div", { id: "ini-fin" }),
     h("p", { class: "selo aviso", text: dias ? `Teste grátis: ${dias} ${dias === 1 ? "dia restante" : "dias restantes"}` : "Seu teste grátis terminou" })
   ]);
+  cartaoAgendaInicio();
   cartaoFinanceiroInicio();
 }
 
+async function cartaoAgendaInicio() {
+  try {
+    const hoje = hojeLocal(), r = (await api(`/agenda?de=${hoje}&ate=${hoje}`)).itens.filter(e => e.status === "agendado"), alvo = document.getElementById("ini-ag"); if (!alvo || estado.aba !== "inicio") return;
+    const agora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16), prox = r.find(e => e.hora >= agora) || r[0];
+    alvo.replaceChildren(h("button", { class: "card item", type: "button", onclick: () => { estado.ag = { ...(estado.ag || {}), vista: "dia", dia: hoje }; estado.aba = "agenda"; desenhar(); } }, ic("cal"),
+      h("div", { class: "corpo" }, h("b", { text: r.length ? `Hoje: ${r.length} compromisso${r.length > 1 ? "s" : ""}` : "Agenda de hoje livre" }),
+        h("div", { class: "sub", text: prox ? `${prox.hora === agora || prox.hora > agora ? "Próximo" : "Primeiro"}: ${prox.hora} · ${prox.titulo}` : "Toque para marcar um serviço" }))));
+  } catch {}
+}
 async function cartaoFinanceiroInicio() {
   try {
     const p = await api("/financeiro/painel"), alvo = document.getElementById("ini-fin"); if (!alvo || estado.aba !== "inicio") return;
@@ -205,7 +216,7 @@ async function carregarClientes() {
 async function telaClientes() {
   const lista = h("div", { class: "lista", id: "lista-clientes" }, estado.clientes ? null : esqueleto());
   const busca = h("div", { class: "busca" }, ic("search"), h("input", { class: "entrada", type: "search", id: "q", "aria-label": "Buscar cliente", placeholder: "Buscar por nome ou WhatsApp", value: estado.q, autocomplete: "off" }));
-  casca("Clientes", [busca, lista], ["Novo cliente", () => formCliente()]);
+  casca("Clientes", [busca, lista], ["Novo cliente", () => formCliente()], false, "mais");
   let t; const q = document.getElementById("q");
   q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(async () => { estado.q = q.value.trim(); await carregarClientes(); preencherClientes(); }, 250); });
   if (!estado.clientes) { await carregarClientes(); }
@@ -324,6 +335,7 @@ function ctxOrc() {
   cx.fin = { recarregar: () => desenhar() };
   cx.abrirForm = (base, rec) => carregarOrc().then(m => m.formOrcamento(cx, base, rec));
   cx.novoOrcamento = base => cx.abrirForm(base);
+  cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
   cx.verCobrancas = () => { estado.fin = { ...(estado.fin || {}), sub: "contas", tipoConta: "receber", sit: "aberta" }; cx.irPara("financeiro"); };
   cx.depoisDeSalvar = id => { if (estado.aba === "calculadora") { estado.aba = "orcamentos"; desenhar(); } };
@@ -338,6 +350,15 @@ async function telaOrcamentos() {
     cx.abrirDetalhe = m.abrirDetalhe;
   } catch (e) { if (estado.aba === "orcamentos") casca("Orçamentos", h("div", { class: "erro", text: e.message })); }
 }
+let modAg;
+const carregarAg = () => (modAg ||= import("/agenda.js"));
+async function telaAgenda() {
+  const novo = () => carregarAg().then(m => m.acoesNovoEvento(ctxOrc(), estado.ag?.dia || hojeLocal()));
+  casca("Agenda", esqueleto(), ["Novo", novo]);
+  try { const m = await carregarAg(), no = await m.montarAgenda(ctxOrc()); if (estado.aba === "agenda") casca("Agenda", no, ["Novo", novo]); }
+  catch (e) { if (estado.aba === "agenda") casca("Agenda", h("div", { class: "erro", text: e.message })); }
+}
+const hojeLocal = (d = 0) => new Date(Date.now() - 3 * 3600e3 + d * 86400e3).toISOString().slice(0, 10);
 let modFin;
 const carregarFin = () => (modFin ||= import("/financeiro.js"));
 async function telaFinanceiro() {
@@ -353,7 +374,7 @@ async function telaCalculadora() {
 }
 function telaMais() {
   const linha = (icone, t, sub, aba) => h("button", { class: "card item", type: "button", onclick: () => { estado.aba = aba; desenhar(); window.scrollTo(0, 0); } }, ic(icone), h("div", { class: "corpo" }, h("b", { text: t }), h("div", { class: "sub", text: sub })));
-  casca("Mais", [linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("work", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
+  casca("Mais", [linha("users", "Clientes", "Quem você atende", "clientes"), linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("work", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
 }
 
 // ---------- ajustes ----------

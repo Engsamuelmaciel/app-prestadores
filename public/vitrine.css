@@ -1,0 +1,47 @@
+.vt { background: var(--vt-fundo); color: var(--vt-texto); min-height: 100%; padding: 0 0 88px; line-height: 1.55; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vt *, .vt *::before, .vt *::after { box-sizing: border-box; }
+.vt-fonte-elegante { font-family: Georgia, "Times New Roman", serif; }
+.vt-fonte-forte { font-family: "Arial Narrow", "Roboto Condensed", Impact, sans-serif; }
+.vt-fonte-forte h1, .vt-fonte-forte h2 { text-transform: uppercase; letter-spacing: .02em; }
+.vt-fonte-suave { font-family: ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif; }
+.vt-fonte-classica { font-family: "Palatino Linotype", Palatino, Georgia, serif; }
+.vt-fonte-tecnica { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.vt h1, .vt h2, .vt p { margin: 0; overflow-wrap: anywhere; }
+.vt-capa { padding: 56px 22px 40px; text-align: center; display: grid; gap: 16px; justify-items: center; background: linear-gradient(180deg, color-mix(in srgb, var(--vt-primaria) 14%, var(--vt-fundo)), var(--vt-fundo)); }
+.vt-nome { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; color: var(--vt-destaque); }
+.vt h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.08; max-width: 14em; }
+.vt-sub { color: var(--vt-suave); max-width: 28em; font-size: 1.05rem; }
+.vt-sec { padding: 28px 22px; max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
+.vt h2 { font-size: 1.5rem; line-height: 1.15; }
+.vt-texto { white-space: pre-line; }
+.vt-peq { color: var(--vt-suave); font-size: .92rem; }
+.vt-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 14px; background: var(--vt-primaria); color: var(--vt-sobre); font: inherit; font-weight: 700; text-decoration: none; border: 2px solid var(--vt-primaria); text-align: center; }
+.vt-btn:focus-visible, .vt a:focus-visible, .vt summary:focus-visible { outline: 3px solid var(--vt-destaque); outline-offset: 3px; }
+.vt-btn-sec { background: transparent; color: var(--vt-texto); border-color: var(--vt-borda); }
+.vt-btn-off { opacity: .6; }
+.vt-centro { justify-items: center; }
+.vt-itens { display: grid; gap: 12px; }
+.vt-cartao { background: var(--vt-cartao); border: 1px solid var(--vt-borda); border-radius: 16px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.vt-cartao-reto .vt-cartao { border-radius: 2px; }
+.vt-cartao-sombra .vt-cartao { border-color: transparent; box-shadow: 0 6px 22px color-mix(in srgb, var(--vt-texto) 14%, transparent); }
+.vt-cartao-borda .vt-cartao { border: 2px solid var(--vt-primaria); background: transparent; }
+.vt-grade-duas .vt-itens { grid-template-columns: 1fr 1fr; }
+.vt-grade-cartoes .vt-itens { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.vt-grade-lista .vt-cartao { border-radius: 0; background: transparent; border-width: 0 0 1px; padding-inline: 0; box-shadow: none; }
+.vt-grade-lista.vt-cartao-borda .vt-cartao, .vt-grade-lista.vt-cartao-sombra .vt-cartao { border: 0 0 1px; }
+.vt-linha { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.vt-preco { color: var(--vt-destaque); font-weight: 700; white-space: nowrap; }
+.vt-citacao { font-style: italic; }
+.vt-faq details { border-bottom: 1px solid var(--vt-borda); padding: 12px 0; }
+.vt-faq summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.vt-faq details p { margin-top: 8px; }
+.vt-links { display: grid; gap: 10px; }
+.vt-info + .vt-info { margin-top: -6px; }
+.vt-div { border: 0; border-top: 1px solid var(--vt-borda); width: min(760px, 90%); margin: 8px auto; }
+.vt-rodape { text-align: center; padding: 16px; color: var(--vt-suave); font-size: .9rem; }
+.vt-rodape a { color: var(--vt-destaque); font-weight: 700; }
+.vt-flutua { position: fixed; z-index: 5; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 999px; background: var(--vt-primaria); color: var(--vt-sobre); font-weight: 700; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); white-space: nowrap; }
+@media (max-width: 380px) { .vt-grade-duas .vt-itens { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { .vt-btn, .vt-flutua { transition: transform .15s; } .vt-btn:active, .vt-flutua:active { transform: scale(.97); } }
+/* na prévia do editor o botão flutuante fica preso à moldura */
+.vt-moldura .vt-flutua { position: sticky; display: flex; width: max-content; margin: 0 auto; bottom: 12px; left: auto; transform: none; }

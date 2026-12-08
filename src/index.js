@@ -1,3 +1,4 @@
+import { rotasVitrine, dadosPublicos, paginaPublica } from "./vitrine.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais } from "./util.js";
 
 const SESSAO_S = 7 * 86400, JANELA_S = 15 * 60, MAX_TENTATIVAS = 5, RECUPERACAO_S = 30 * 60;
@@ -210,6 +211,8 @@ const PUBLICAS = { "/api/cadastro": cadastro, "/api/entrar": entrar, "/api/recup
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
+    let v;
+    if (req.method === "GET" && (v = /^\/v\/([a-z0-9-]{3,30})\/?$/.exec(p))) return paginaPublica(req, env, v[1]);
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       const escrita = !["GET", "HEAD"].includes(req.method);
@@ -217,6 +220,7 @@ export default {
       const origem = req.headers.get("origin");
       if (escrita && origem && origem !== url.origin) throw new HttpError("Origem não permitida.", 403);
 
+      if (req.method === "GET" && (v = /^\/api\/p\/([a-z0-9-]{3,30})$/.exec(p))) return await dadosPublicos(env.DB, v[1]);
       if (PUBLICAS[p]) {
         if (req.method !== "POST") throw new HttpError("Método não permitido.", 405);
         return await PUBLICAS[p](req, env);
@@ -235,6 +239,7 @@ export default {
       let m;
       if ((m = /^\/api\/clientes(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await clientes(req, db, s, m[1], url);
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
+      if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p);
       if (p === "/api/categorias") return await categorias(req, db, s);
       throw new HttpError("Não encontrado.", 404);
     } catch (e) {

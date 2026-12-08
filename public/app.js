@@ -148,21 +148,22 @@ function telaPrimeiraVez() {
 }
 
 // ---------- casca ----------
-const ABAS = [["inicio", "Início", "home"], ["clientes", "Clientes", "users"], ["servicos", "Serviços", "work"], ["ajustes", "Ajustes", "sliders"]];
-function casca(titulo, conteudo, fab) {
-  raiz.replaceChildren(
+const ABAS = [["inicio", "Início", "home"], ["clientes", "Clientes", "users"], ["servicos", "Serviços", "work"], ["pagina", "Página", "globe"], ["ajustes", "Ajustes", "sliders"]];
+function casca(titulo, conteudo, fab, larga) {
+  raiz.replaceChildren(...[
     h("header", { class: "topo" }, h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
-    h("main", { id: "principal" }, conteudo),
+    h("main", { id: "principal", class: larga ? "larga" : null }, conteudo),
     fab ? h("button", { class: "btn fab", type: "button", onclick: fab[1] }, ic("plus"), fab[0]) : null,
     h("nav", { class: "nav", "aria-label": "Menu principal" }, ABAS.map(([id, nome, icone]) =>
-      h("button", { type: "button", "aria-current": estado.aba === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome))));
+      h("button", { type: "button", "aria-current": estado.aba === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome)))
+  ].filter(Boolean));
 }
 const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }), h("div", { class: "esq" })];
 
 function desenhar() {
   if (!estado.eu) return telaAuth();
   if (!estado.eu.parametros.configurado) return telaPrimeiraVez();
-  ({ inicio: telaInicio, clientes: telaClientes, servicos: telaServicos, ajustes: telaAjustes })[estado.aba]();
+  ({ inicio: telaInicio, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, ajustes: telaAjustes })[estado.aba]();
 }
 
 function telaInicio() {
@@ -276,6 +277,16 @@ function formServico(s) {
       aviso("Serviço arquivado.", async () => { await api("/catalogo/" + s.id, "PUT", { ...c, ativo: true }); await carregarCatalogo(); preencherServicos(); });
     } catch (e) { erro.textContent = e.message; erro.hidden = false; } } }));
   document.getElementById("s-nome").focus();
+}
+
+// ---------- página pública (editor carregado só aqui) ----------
+async function telaPagina() {
+  casca("Minha página", esqueleto(), null, true);
+  try {
+    const { montarPagina } = await import("/editor.js");
+    const no = await montarPagina({ h, ic, api, aviso, folha, negocio: estado.eu.negocio, catalogo: () => estado.catalogo || [], formatarReais });
+    if (estado.aba === "pagina") casca("Minha página", no, null, true);
+  } catch (e) { if (estado.aba === "pagina") casca("Minha página", h("div", { class: "erro", text: e.message }), null, true); }
 }
 
 // ---------- ajustes ----------

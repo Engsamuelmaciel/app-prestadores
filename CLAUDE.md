@@ -18,3 +18,9 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 
 ## Estado
 - Fatia 1 (fundação e cadastros) feita: cadastro/login/recuperação, sessão, CSRF, limite de taxa, parâmetros, clientes, catálogo, categorias, PWA. Ver o relatório da fatia.
+
+## Construtor de página (vitrine) — adiantado da fatia 5 a pedido do Samuel
+- Modelo único em `public/vitrine-modelo.js` (blocos, paletas, fontes, modelos por nicho, `sanear`): usado pelo servidor (valida tudo) e pela tela. Banco: migração 002 (`vitrines`: rascunho e publicado). Rotas: `src/vitrine.js`.
+- Página pública em `/v/{slug}` (não `/{slug}`, para não competir com os arquivos); `GET /api/p/{slug}` devolve só o publicado. O Worker preenche título e prévia (og:) escapados; o desenho é feito no navegador por `vitrine-render.js` (só textContent; cores por variáveis CSS via JS por causa da CSP).
+- Editor (`public/editor.js`, aba "Página"): blocos (adicionar, editar, mover, remover com desfazer), modelos por nicho, 12 paletas + cor própria com aviso de contraste, 6 fontes do sistema, 4 cartões, 3 disposições, prévia ao vivo, rascunho automático, publicar/tirar do ar.
+- Fora por enquanto: fotos/logo (precisa R2), pedidos de orçamento gravados no app (hoje o botão abre o WhatsApp), contagem de visitas, domínio próprio.

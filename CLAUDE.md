@@ -91,3 +91,7 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - "O que será feito" é uma lista: serviços do catálogo + "Serviço não cadastrado" (abre uma linha para nome e valor); cada escolha vira uma linha. O título do orçamento sai do 1º serviço (+ N); ao editar mantém o título. CUIDADO: não refazer as opções do `<select>` no evento `input` do formulário (o evento dispara antes do `change` e a escolha se perde).
 - Pagamento: em Mais › Ajustes › "Como você recebe" a pessoa marca as formas que aceita (`parametros.formas_pagamento`, csv) e o parcelamento máximo no cartão (`parcelas_max`; `PUT /api/parametros/pagamento`). No orçamento aparecem como botões e uma condição (à vista, 50/50, 50% + 30 dias, cartão em até Nx, a combinar); o texto final vai em `condicoes` ("Pagamento: Pix, Dinheiro. 50% na aprovação e 50% na entrega."). Orçamento antigo mantém o texto ("Manter o texto atual"). Observação ficou recolhida ("+ Observação"). 58 testes.
 - CSS: `.lista` usa `minmax(0,1fr)` e `main > * { min-width: 0 }` (sem isso um título longo alargava a página no celular).
+
+## Formulários mais curtos + margem editável
+- Marcar serviço (agenda): seletor do catálogo (`#g-pick`) com "＋ Serviço não cadastrado" (mostra o campo do nome); Data|Horário e Duração|Valor lado a lado; Local e observações recolhidos. Edição e agendamento vindo de orçamento continuam com o campo do nome.
+- Calculadora: "Margem de lucro (%)" editável (`#k-mg`, padrão = ajuste do negócio, vale só para o cálculo; imposto + margem precisa ficar abaixo de 100 %).

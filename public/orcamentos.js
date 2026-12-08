@@ -1,5 +1,5 @@
 // Calculadora de serviço e orçamentos. Carregado só quando a pessoa abre essas telas.
-import { paraCentavos, valorHora, formatarReais, formatarPct, reaisParaCampo, paraMinutos, formatarHoras, calcular, lucroDoPreco, veredito, variacoes } from "/dinheiro.js";
+import { paraCentavos, paraBp, valorHora, formatarReais, formatarPct, reaisParaCampo, paraMinutos, formatarHoras, calcular, lucroDoPreco, veredito, variacoes } from "/dinheiro.js";
 
 const dataBr = iso => iso.split("-").reverse().join("/");
 const hojeMais = d => new Date(Date.now() - 3 * 3600e3 + d * 86400e3).toISOString().slice(0, 10);   // data de Brasília
@@ -20,8 +20,7 @@ function composicao(h, preco, partes, horas) {
 export function montarCalculadora(cx) {
   const { h, ic, campo, eu } = cx, p = eu.parametros;
   const vh = valorHora(p.ganho_mensal_centavos, p.horas_mes);
-  const intro = h("section", { class: "card oc-intro" }, h("h2", { text: "Quanto cobrar para ter lucro?" }),
-    h("p", { class: "muted", text: "Responda quanto tempo leva e quanto gasta. O app soma a sua hora, o imposto e a sua margem e diz o preço mínimo e o sugerido." }),
+  const intro = h("section", { class: "card oc-intro" }, h("h2", { text: "Quanto cobrar para ter lucro?" }), h("p", { class: "muted", text: "Soma a sua hora, os custos, o imposto e a margem." }),
     h("ol", { class: "oc-passos" }, h("li", { text: "Informe as horas e os custos" }), h("li", { text: "Veja o preço sugerido" }), h("li", { text: "Crie o orçamento já com esse valor" })));
   const outros = h("div", { class: "linhas" });
   const linhaOutro = () => { const l = h("div", { class: "linha-item" }, h("input", { class: "entrada ko-d", "aria-label": "O que é este custo", placeholder: "Ex.: Ajudante", maxlength: 60 }),
@@ -29,15 +28,16 @@ export function montarCalculadora(cx) {
   const somaOutros = () => { let t = 0; for (const l of outros.children) { const v = l.querySelector(".ko-v").value.trim(); if (!v) continue; const c = paraCentavos(v); if (c == null) return null; t += c; } return t; };
   const f = h("form", { class: "form", novalidate: true },
     vh ? null : h("div", { class: "erro", text: "Você ainda não definiu quanto quer ganhar. Sem isso a sua hora não entra no preço: abra Mais › Ajustes." }),
-    h("p", { class: "muted", text: `Sua hora vale ${formatarReais(vh)} · imposto ${formatarPct(p.imposto_bp)} · margem ${formatarPct(p.margem_bp)}` }),
-    campo("Horas de trabalho", "k-h", { inputmode: "decimal", placeholder: "2 ou 2,5" }, "Quanto tempo você acha que leva."),
+    h("p", { class: "muted", text: `Sua hora vale ${formatarReais(vh)} · imposto ${formatarPct(p.imposto_bp)}` }),
+    h("div", { class: "grade2" }, campo("Horas de trabalho", "k-h", { inputmode: "decimal", placeholder: "2 ou 2,5" }),
+      campo("Margem de lucro (%)", "k-mg", { inputmode: "decimal", value: String(p.margem_bp / 100).replace(".", ","), placeholder: "20" })),
     h("div", { class: "grade2" },
       campo("Materiais", "k-m", { inputmode: "decimal", prefixo: "R$", placeholder: "0,00" }),
       campo("Deslocamento", "k-d", { inputmode: "decimal", prefixo: "R$", placeholder: "0,00" })),
     h("div", { class: "campo" }, h("span", { class: "rotulo-peq", text: "Outros custos" }), outros,
       h("button", { class: "btn sec", type: "button", onclick: () => { outros.append(linhaOutro()); outros.lastChild.querySelector("input").focus(); } }, ic("plus"), "Apontar outro custo"),
       h("small", { class: "muted", text: "Ex.: ajudante, aluguel de ferramenta, estacionamento, taxa. Cada um entra na conta." })),
-    campo("Preço que vou cobrar (opcional)", "k-p", { inputmode: "decimal", prefixo: "R$", placeholder: "Deixe vazio para ver o sugerido" }));
+    campo("Preço que vou cobrar (opcional)", "k-p", { inputmode: "decimal", prefixo: "R$", placeholder: "Vazio = ver o sugerido" }));
   const res = h("section", { class: "card calc-res", "aria-live": "polite" });
   const criar = h("button", { class: "btn bloco", type: "button" }, ic("plus"), "Criar orçamento com esse valor");
   const val = id => f.querySelector("#" + id).value;   // o formulário ainda não está na página na 1ª conta
@@ -45,9 +45,10 @@ export function montarCalculadora(cx) {
   let ultimo = null;
   const atualizar = () => {
     if (!val("k-h").trim()) { ultimo = null; criar.hidden = true; return res.replaceChildren(h("p", { class: "muted", text: "Preencha as horas e os custos para ver o preço." })); }
-    const min = paraMinutos(val("k-h")), mat = num("k-m"), des = num("k-d"), out = somaOutros(), pr = val("k-p").trim() ? paraCentavos(val("k-p")) : null;
+    const mg = paraBp(val("k-mg")), min = paraMinutos(val("k-h")), mat = num("k-m"), des = num("k-d"), out = somaOutros(), pr = val("k-p").trim() ? paraCentavos(val("k-p")) : null;
+    if (mg == null || mg + p.imposto_bp >= 10000) { ultimo = null; criar.hidden = true; return res.replaceChildren(h("p", { class: "muted", text: "Margem: use um número como 20 ou 12,5 (imposto + margem abaixo de 100 %)." })); }
     if (min == null || mat == null || des == null || out == null || pr === undefined || (val("k-p").trim() && pr == null)) { ultimo = null; return res.replaceChildren(h("p", { class: "muted", text: "Confira os números digitados: use valores como 2,5 ou 80,00." })), criar.hidden = true; }
-    const e = { valorHoraC: vh, minutos: min, materiais: mat, deslocamento: des, outros: out, impostoBp: p.imposto_bp, margemBp: p.margem_bp };
+    const e = { valorHoraC: vh, minutos: min, materiais: mat, deslocamento: des, outros: out, impostoBp: p.imposto_bp, margemBp: mg };
     const r = calcular(e);
     if (r.bloqueado) { ultimo = null; criar.hidden = true; return res.replaceChildren(h("p", { class: "erro", text: r.bloqueado })); }
     if (!r.custo) { ultimo = null; criar.hidden = true; return res.replaceChildren(h("p", { class: "muted", text: "Preencha as horas e os custos para ver o preço." })); }

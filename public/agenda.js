@@ -148,28 +148,34 @@ export function formEvento(cx, base = {}, recarregar) {
   const durs = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480], atual = base.duracao_min || (bloq ? 60 : 60);
   if (!durs.includes(atual)) durs.push(atual); durs.sort((a, b) => a - b);
   const cli = h("select", { class: "entrada", id: "g-cli", "aria-label": "Cliente" }, h("option", { value: "", text: "Sem cliente cadastrado" }), (cx.estado.clientes || []).map(c => h("option", { value: c.id, text: c.nome })));
+  const usarPick = !edit && !bloq && !base.titulo;                                      // novo serviço: escolhe do catálogo ou "não cadastrado"
+  const durSel = h("select", { class: "entrada", id: "g-dur", "aria-label": "Duração" }, durs.map(m => h("option", { value: m, text: durTxt(m), selected: m === atual })));
+  const tit = campo(bloq ? "Motivo" : usarPick ? "Nome do serviço" : "O que será feito", "g-tit", { maxlength: 100, value: base.titulo || "", placeholder: bloq ? "Ex.: Almoço, folga" : "Ex.: Instalação de chuveiro" });
+  tit.hidden = usarPick;
+  const pick = usarPick ? h("select", { class: "entrada", id: "g-pick", "aria-label": "O que será feito", onchange: ev => {
+    const v = ev.target.value; if (!v) return;
+    if (v === "__novo") { tit.hidden = false; document.getElementById("g-tit").focus(); return; }
+    const c = (cx.estado.catalogo || []).find(x => x.id === v); if (!c) return; tit.hidden = true;
+    document.getElementById("g-tit").value = c.nome; document.getElementById("g-valor").value = c.preco_centavos ? reaisParaCampo(c.preco_centavos) : "";
+    if (c.duracao_min) { if (![...durSel.options].some(o => Number(o.value) === c.duracao_min)) durSel.append(h("option", { value: c.duracao_min, text: durTxt(c.duracao_min) })); durSel.value = c.duracao_min; } } }) : null;
+  const pintarPick = () => pick?.replaceChildren(h("option", { value: "", text: "Escolha o serviço…" }), ...(cx.estado.catalogo || []).map(c => h("option", { value: c.id, text: `${c.nome} · ${formatarReais(c.preco_centavos)}` })), h("option", { value: "__novo", text: "＋ Serviço não cadastrado" }));
+  pintarPick(); if (usarPick && !cx.estado.catalogo) cx.api("/catalogo").then(r => { cx.estado.catalogo = r.itens; pintarPick(); }).catch(() => {});
+  const abrir = edit && (base.local || base.observacoes);
+  const mais = bloq ? null : h("div", { class: "campo", id: "g-mais", hidden: !abrir }, campo("Local", "g-loc", { maxlength: 160, value: base.local || "", placeholder: "Endereço ou ponto de referência" }), campo("Observações", "g-obs", { tipo: "textarea", maxlength: 500 }));
+  const maisBtn = bloq ? null : h("button", { class: "btn link", type: "button", text: "+ Local e observações (opcional)", hidden: !!abrir, onclick: () => { maisBtn.hidden = true; mais.hidden = false; document.getElementById("g-loc").focus(); } });
   const fm = h("form", { class: "form", novalidate: true },
-    campo(bloq ? "Motivo" : "O que será feito", "g-tit", { maxlength: 100, value: base.titulo || "", placeholder: bloq ? "Ex.: Almoço, folga" : "Ex.: Instalação de chuveiro" }),
+    pick ? h("div", { class: "campo" }, h("label", { for: "g-pick", text: "O que será feito" }), pick) : null, tit,
     bloq ? null : h("div", { class: "campo" }, h("label", { for: "g-cli", text: "Cliente" }), cli),
     h("div", { class: "grade2" }, campo("Data", "g-data", { type: "date", value: base.data || hojeBr() }), campo("Horário", "g-hora", { type: "time", step: "300", value: base.hora || "09:00" })),
-    h("div", { class: "campo" }, h("label", { for: "g-dur", text: "Duração" }), h("select", { class: "entrada", id: "g-dur" }, durs.map(m => h("option", { value: m, text: durTxt(m), selected: m === atual })))),
-    bloq ? null : campo("Local (opcional)", "g-loc", { maxlength: 160, value: base.local || "", placeholder: "Endereço ou ponto de referência" }),
-    bloq ? null : campo("Valor combinado (opcional)", "g-valor", { inputmode: "decimal", prefixo: "R$", value: base.valor_centavos ? reaisParaCampo(base.valor_centavos) : "", placeholder: "0,00" }),
-    bloq ? null : campo("Observações (opcional)", "g-obs", { tipo: "textarea", maxlength: 500 }));
+    h("div", { class: bloq ? "" : "grade2" }, h("div", { class: "campo" }, h("label", { for: "g-dur", text: "Duração" }), durSel),
+      bloq ? null : campo("Valor combinado", "g-valor", { inputmode: "decimal", prefixo: "R$", value: base.valor_centavos ? reaisParaCampo(base.valor_centavos) : "", placeholder: "0,00" })),
+    maisBtn, mais);
   const ok = h("button", { class: "btn bloco", type: "submit", text: edit ? "Salvar alterações" : bloq ? "Bloquear horário" : "Marcar" });
   fm.append(...[conf, erro, ok]);
   const d = folha(edit ? "Editar compromisso" : bloq ? "Bloquear horário" : "Marcar serviço", fm);
-  if (!bloq && !edit) {                                                              // escolher um serviço do catálogo preenche nome, valor e duração
-    const montar = () => { const cat = cx.estado.catalogo || []; if (!cat.length || !fm.isConnected) return;
-      const sel = h("select", { class: "entrada", "aria-label": "Escolher um serviço do meu catálogo", onchange: ev => { const c = cat.find(x => x.id === ev.target.value); if (!c) return;
-        document.getElementById("g-tit").value = c.nome; document.getElementById("g-valor").value = c.preco_centavos ? reaisParaCampo(c.preco_centavos) : "";
-        if (c.duracao_min) { const dd = document.getElementById("g-dur"); if (![...dd.options].some(o => Number(o.value) === c.duracao_min)) dd.append(h("option", { value: c.duracao_min, text: durTxt(c.duracao_min) })); dd.value = c.duracao_min; } } },
-        h("option", { value: "", text: "Escolher do meu catálogo (opcional)" }), cat.map(c => h("option", { value: c.id, text: `${c.nome} · ${formatarReais(c.preco_centavos)}` })));
-      fm.prepend(sel); };
-    if (cx.estado.catalogo) montar(); else cx.api("/catalogo").then(r => { cx.estado.catalogo = r.itens; montar(); }).catch(() => {});
-  }
   if (!bloq) { document.getElementById("g-obs").value = base.observacoes || ""; if (base.cliente_id) cli.value = base.cliente_id; }
   const enviarForm = async ignorar => {
+    if (!val("g-tit").trim() && usarPick) throw new Error("Escolha o serviço na lista ou use “Serviço não cadastrado”.");
     const v = bloq || !val("g-valor").trim() ? 0 : paraCentavos(val("g-valor")); if (v == null) throw new Error("Valor: use um número como 150,00.");
     const corpo = { tipo: base.tipo || "servico", titulo: val("g-tit"), data: val("g-data"), hora: val("g-hora"), duracao_min: Number(val("g-dur")), ignorar_conflito: ignorar || undefined };
     if (!bloq) Object.assign(corpo, { cliente_id: val("g-cli") || undefined, cliente_nome: val("g-cli") ? undefined : base.cliente_nome, cliente_whatsapp: val("g-cli") ? undefined : base.cliente_whatsapp, orcamento_id: base.orcamento_id || undefined, local: val("g-loc"), observacoes: val("g-obs"), valor_centavos: v });
@@ -182,5 +188,5 @@ export function formEvento(cx, base = {}, recarregar) {
     d.close(); (recarregar || cx.fin?.recarregar)?.(); cx.estado.ag && (cx.estado.ag.dia = corpo.data, cx.estado.ag.vista = "dia"); cx.irPara("agenda"); aviso(edit ? "Compromisso salvo." : "Marcado na agenda.");
   };
   fm.addEventListener("submit", ev => { ev.preventDefault(); conf.hidden = true; enviar(ok, erro, () => enviarForm(false)); });
-  document.getElementById("g-tit").focus();
+  (pick || document.getElementById("g-tit")).focus();
 }

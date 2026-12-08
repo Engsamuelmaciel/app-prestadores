@@ -167,45 +167,14 @@ function desenhar() {
   ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, agenda: telaAgenda, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
 }
 
-function telaInicio() {
-  const { negocio, parametros: p } = estado.eu;
-  const dias = Math.max(0, Math.ceil((new Date(negocio.fim_teste) - Date.now()) / 86400000));
-  const nc = estado.clientes?.length, ns = estado.catalogo?.length;
-  const passos = [["Acertar seus números", true], ["Cadastrar seus primeiros clientes", nc > 0], ["Cadastrar seus serviços de tabela", ns > 0]];
-  casca(negocio.nome, [
-    h("section", { class: "card hero" }, h("small", { text: "SUA HORA VALE" }), h("strong", { text: formatarReais(valorHora(p.ganho_mensal_centavos, p.horas_mes)) }),
-      h("span", { text: `Para ganhar ${formatarReais(p.ganho_mensal_centavos)} em ${p.horas_mes} h por mês · imposto ${formatarPct(p.imposto_bp)} · margem ${formatarPct(p.margem_bp)}` })),
-    h("div", { class: "grade2" },
-      h("button", { class: "card item", type: "button", onclick: () => { estado.aba = "clientes"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: nc ?? "–" }), h("div", { class: "rotulo-peq", text: "clientes" }))),
-      h("button", { class: "card item", type: "button", onclick: () => { estado.aba = "servicos"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: ns ?? "–" }), h("div", { class: "rotulo-peq", text: "serviços no catálogo" })))),
-    h("section", { class: "card" }, h("strong", { text: "Primeiros passos" }),
-      h("ul", { class: "passos" }, passos.map(([t, feito]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), h("span", { text: t }))))),
-    estado.eu.pedidos_novos ? h("button", { class: "card item", type: "button", onclick: () => { estado.abaPagina = "pedidos"; estado.aba = "pagina"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: estado.eu.pedidos_novos }), h("div", { class: "rotulo-peq", text: estado.eu.pedidos_novos === 1 ? "pedido de orçamento novo" : "pedidos de orçamento novos" }))) : null,
-    h("div", { id: "ini-ag" }),
-    h("div", { id: "ini-fin" }),
-    h("p", { class: "selo aviso", text: dias ? `Teste grátis: ${dias} ${dias === 1 ? "dia restante" : "dias restantes"}` : "Seu teste grátis terminou" })
-  ]);
-  cartaoAgendaInicio();
-  cartaoFinanceiroInicio();
-}
-
-async function cartaoAgendaInicio() {
+let modIni;
+async function telaInicio() {
+  const { negocio } = estado.eu;
+  casca(negocio.nome, [h("div", { class: "esq" }), h("div", { class: "esq" }), h("div", { class: "esq" })]);
   try {
-    const hoje = hojeLocal(), r = (await api(`/agenda?de=${hoje}&ate=${hoje}`)).itens.filter(e => e.status === "agendado"), alvo = document.getElementById("ini-ag"); if (!alvo || estado.aba !== "inicio") return;
-    const agora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16), prox = r.find(e => e.hora >= agora) || r[0];
-    alvo.replaceChildren(h("button", { class: "card item", type: "button", onclick: () => { estado.ag = { ...(estado.ag || {}), vista: "dia", dia: hoje }; estado.aba = "agenda"; desenhar(); } }, ic("cal"),
-      h("div", { class: "corpo" }, h("b", { text: r.length ? `Hoje: ${r.length} compromisso${r.length > 1 ? "s" : ""}` : "Agenda de hoje livre" }),
-        h("div", { class: "sub", text: prox ? `${prox.hora === agora || prox.hora > agora ? "Próximo" : "Primeiro"}: ${prox.hora} · ${prox.titulo}` : "Toque para marcar um serviço" }))));
-  } catch {}
-}
-async function cartaoFinanceiroInicio() {
-  try {
-    const p = await api("/financeiro/painel"), alvo = document.getElementById("ini-fin"); if (!alvo || estado.aba !== "inicio") return;
-    const atr = p.receber.qtd_atrasada + p.pagar.qtd_atrasada;
-    alvo.replaceChildren(h("button", { class: "card item", type: "button", onclick: () => { estado.aba = "financeiro"; desenhar(); } }, ic("coin"),
-      h("div", { class: "corpo" }, h("b", { text: "Saldo em caixa: " + formatarReais(p.saldo_centavos) }),
-        h("div", { class: "sub", text: atr ? `${atr} conta${atr > 1 ? "s" : ""} atrasada${atr > 1 ? "s" : ""}` : `Este mês: entrou ${formatarReais(p.entradas_centavos)}, saiu ${formatarReais(p.saidas_centavos)}` }))));
-  } catch {}
+    const [m, d] = await Promise.all([(modIni ||= import("/inicio.js")), api("/inicio")]);
+    if (estado.aba === "inicio") casca(negocio.nome, m.montarInicio(ctxOrc(), d));
+  } catch (e) { if (estado.aba === "inicio") casca(negocio.nome, [h("div", { class: "erro", text: e.message }), h("button", { class: "btn sec", type: "button", text: "Tentar de novo", onclick: telaInicio })]); }
 }
 
 // ---------- clientes ----------
@@ -335,10 +304,12 @@ function ctxOrc() {
   cx.fin = { recarregar: () => desenhar() };
   cx.abrirForm = (base, rec) => carregarOrc().then(m => m.formOrcamento(cx, base, rec));
   cx.novoOrcamento = base => cx.abrirForm(base);
+  cx.marcar = dia => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", data: dia }));
+  cx.lancar = tipo => carregarFin().then(m => m.formLancamento(cx, tipo));
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
   cx.verCobrancas = () => { estado.fin = { ...(estado.fin || {}), sub: "contas", tipoConta: "receber", sit: "aberta" }; cx.irPara("financeiro"); };
-  cx.depoisDeSalvar = id => { if (estado.aba === "calculadora") { estado.aba = "orcamentos"; desenhar(); } };
+  cx.depoisDeSalvar = id => { if (["calculadora", "inicio"].includes(estado.aba)) { estado.aba = "orcamentos"; desenhar(); } };
   return cx;
 }
 async function telaOrcamentos() {

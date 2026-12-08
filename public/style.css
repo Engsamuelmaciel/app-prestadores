@@ -296,3 +296,30 @@ select.entrada { appearance: auto; }
 @media print { .ag-semana { display: none; } }
 
 .ag-ev.curto { display: flex; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; } .ag-ev.curto b { flex: none; max-width: 60%; }
+
+/* ---- tela inicial ---- */
+.ini-saud h2 { font-size: 1.5rem; letter-spacing: -.02em; } .ini-saud p { font-size: .95rem; }
+.ini-hero { display: grid; gap: 4px; }
+.ini-hero strong.negativo { color: #ffd9d4; }
+.ini-linha { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; opacity: .92; }
+.ini-graf { width: 100%; height: auto; max-height: 100px; margin-top: 8px; display: block; } .ini-be { fill: rgba(255,255,255,.95); } .ini-bs { fill: rgba(255,255,255,.4); } .ini-eixo { fill: rgba(255,255,255,.75); font-size: 8.5px; }
+.ini-saldo { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 10px 12px; min-height: 48px; border: 0; border-radius: 12px; background: rgba(255,255,255,.16); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.ini-saldo span:not(.ic) { flex: 1; opacity: 1; } .ini-saldo b { font-variant-numeric: tabular-nums; }
+.ini-atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ini-atalho { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 12px 2px 10px; min-height: 92px; background: var(--card); border: 1px solid var(--line); border-radius: var(--raio); box-shadow: var(--sombra); cursor: pointer; font-size: .78rem; font-weight: 700; text-align: center; line-height: 1.2; }
+.ini-atalho:active { transform: scale(.97); }
+.ini-bola { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.ini-atencao h2, .ini-agenda h2, .card > h2 { font-size: 1.05rem; }
+.ini-avisos { display: grid; gap: 8px; margin-top: 10px; }
+.ini-aviso { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); cursor: pointer; width: 100%; }
+.ini-aviso i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .ini-aviso.vermelho i { background: var(--danger); } .ini-aviso.laranja i { background: #e07a1f; } .ini-aviso.azul i { background: #2563eb; }
+.ini-aviso .corpo { flex: 1; min-width: 0; display: grid; } .ini-aviso b { font-size: .95rem; } .ini-aviso .corpo span { color: var(--muted); font-size: .85rem; }
+.ini-seta { color: var(--muted); font-size: 1.4rem; }
+.ini-tudo { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--brand); font-weight: 600; }
+.ini-ag { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.ini-ag button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-left: 4px solid var(--brand); border-radius: 10px; background: var(--brand-soft); cursor: pointer; text-align: left; color: inherit; }
+.ini-ag .passou button { border-left-color: var(--line); background: var(--bg); opacity: .7; } .ini-ag .prox button { box-shadow: 0 0 0 2px var(--brand); }
+.ini-ag b { font-variant-numeric: tabular-nums; min-width: 44px; } .ini-ag .corpo { display: grid; min-width: 0; } .ini-ag .corpo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .ini-ag small { color: var(--muted); }
+.ini-amanha { margin-top: 8px; }
+.ini-stat { text-align: left; cursor: default; font: inherit; color: inherit; } button.ini-stat { cursor: pointer; }
+.ini-stat b { font-size: 1.25rem; }

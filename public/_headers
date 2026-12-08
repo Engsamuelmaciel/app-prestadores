@@ -45,3 +45,5 @@
   Cache-Control: no-cache
 /agenda.js
   Cache-Control: no-cache
+/inicio.js
+  Cache-Control: no-cache

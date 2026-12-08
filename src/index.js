@@ -1,4 +1,5 @@
 import { rotasVitrine, dadosPublicos, paginaPublica } from "./vitrine.js";
+import { rotaInicio } from "./inicio.js";
 import { rotasAgenda } from "./agenda.js";
 import { rotasFinanceiro } from "./financeiro.js";
 import { rotasOrcamentos, orcamentoPublico, responderPublico } from "./orcamentos.js";
@@ -118,7 +119,8 @@ async function eu(db, s) {
   const n = await db.prepare("SELECT nome, status, fim_teste FROM negocios WHERE id=?").bind(s.negocio_id).first();
   const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
   const ped = await db.prepare("SELECT COUNT(*) n FROM pedidos_orcamento WHERE negocio_id=? AND status='novo'").bind(s.negocio_id).first();
-  return json({ email: s.email, negocio: n, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
+  const v = await db.prepare("SELECT publicado FROM vitrines WHERE negocio_id=?").bind(s.negocio_id).first();
+  return json({ email: s.email, negocio: { ...n, pagina_publicada: !!v?.publicado }, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
 }
 
 async function salvarParametros(req, db, s) {
@@ -255,6 +257,7 @@ export default {
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
       if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
       if (p.startsWith("/api/orcamentos")) return await rotasOrcamentos(req, db, s, p, url);
+      if (p === "/api/inicio" && req.method === "GET") return await rotaInicio(db, s);
       if (p === "/api/agenda" || p.startsWith("/api/agenda/")) return await rotasAgenda(req, db, s, p, url);
       if (/^\/api\/(lancamentos|contas|financeiro)(\/|$)/.test(p)) return await rotasFinanceiro(req, db, s, p, url);
       if (p === "/api/imagens" || p.startsWith("/api/pedidos")) return await rotasImagens(req, env, s, p, url);

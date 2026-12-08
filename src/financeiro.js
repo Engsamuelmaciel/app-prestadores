@@ -3,8 +3,8 @@ import { CATEGORIAS, FORMAS, dividirParcelas, somarMeses } from "../public/finan
 
 const uuid = () => crypto.randomUUID();
 const MAX = 99_999_999_99;
-const SQL_ENT = "SUM(CASE WHEN tipo='entrada' AND estorno_de IS NULL THEN valor_centavos WHEN tipo='saida' AND estorno_de IS NOT NULL THEN -valor_centavos ELSE 0 END)";
-const SQL_SAI = "SUM(CASE WHEN tipo='saida' AND estorno_de IS NULL THEN valor_centavos WHEN tipo='entrada' AND estorno_de IS NOT NULL THEN -valor_centavos ELSE 0 END)";
+export const SQL_ENT = "SUM(CASE WHEN tipo='entrada' AND estorno_de IS NULL THEN valor_centavos WHEN tipo='saida' AND estorno_de IS NOT NULL THEN -valor_centavos ELSE 0 END)";
+export const SQL_SAI = "SUM(CASE WHEN tipo='saida' AND estorno_de IS NULL THEN valor_centavos WHEN tipo='entrada' AND estorno_de IS NOT NULL THEN -valor_centavos ELSE 0 END)";
 
 const categoria = (tipoLanc, v) => {
   const c = texto(v, 40, false);

@@ -56,3 +56,7 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - Ligações: "Lembrar cliente pelo WhatsApp" (texto pronto), "Serviço concluído" oferece registrar o recebimento no caixa (formulário já preenchido), orçamento aprovado tem "Agendar este serviço", cartão "Hoje" no Início.
 - Menu: Início | Agenda | Orçamentos | Financeiro | Mais (Clientes, Página, Calculadora, Serviços, Ajustes). SW `app-v6`. Testes: 47 automáticos (4 de agenda) + navegador 390/1366.
 - Fica para a próxima parte: entidade SERVIÇO com custos previstos×reais e visão de lucro; horário de trabalho/funcionamento; lembrete push; arrastar para remarcar.
+
+## Tela inicial (`GET /api/inicio`, `src/inicio.js`, `public/inicio.js`)
+- Uma chamada traz tudo: resultado e saldo, série de 6 meses, contas atrasadas (receber/pagar) e a vencer em 7 dias, orçamentos aguardando/vencendo em 3 dias/aprovados sem cobrança, pedidos novos, agenda de hoje e amanhã. Teste com números conferidos à mão e isolamento.
+- Tela: saudação por horário (BRT), cartão "Sobrou neste mês" com gráfico SVG de 6 meses e saldo em caixa, 4 atalhos (novo orçamento, marcar serviço, registrar entrada, calculadora), "Pede sua atenção" (só aparece o que tem pendência; cada linha leva ao filtro certo), "Hoje na agenda" (próximo compromisso destacado), "A receber em 7 dias" e "Sua hora vale", primeiros passos (some quando completos). `/api/eu` passou a trazer `negocio.pagina_publicada`. SW `app-v7`. 48 testes.

@@ -123,7 +123,11 @@ export async function atender(cx, ev, recarregar) {
   try { await cx.api(`/servicos/${r.id}/iniciar`, "POST", {}); } catch { /* já estava em andamento */ }
   await recarregar?.(); detalhe(cx, r.id, recarregar);
 }
-function lancarCusto(cx, s, depois) {
+export async function custoNoServico(cx, id, pre) {
+  let s; try { s = await cx.api("/servicos/" + id); } catch (e) { return cx.aviso(e.message); }
+  lancarCusto(cx, s, async () => { await cx.recarregarAba?.(); detalhe(cx, id, () => cx.recarregarAba()); }, pre);
+}
+function lancarCusto(cx, s, depois, pre = {}) {
   const { h, api, aviso, folha, campo, val, enviar } = cx, erro = erroBox(h);
   const f = h("form", { class: "form", novalidate: true }, campo("O que foi", "lc-d", { maxlength: 100, placeholder: "Ex.: Estacionamento" }),
     h("div", { class: "campo" }, h("label", { for: "lc-c", text: "Categoria" }), h("select", { class: "entrada", id: "lc-c" }, h("option", { value: "", text: "Sem categoria" }), CATEGORIAS.saida.map(c => h("option", { value: c, text: c })))),
@@ -131,7 +135,9 @@ function lancarCusto(cx, s, depois) {
     h("div", { class: "campo" }, h("label", { for: "lc-p", text: "Já pagou?" }), h("select", { class: "entrada", id: "lc-p" }, h("option", { value: "1", text: "Sim, já paguei (sai do caixa)" }), h("option", { value: "0", text: "Ainda não (pago depois)" }))),
     h("div", { class: "grade2" }, h("div", { class: "campo" }, h("label", { for: "lc-f", text: "Forma" }), h("select", { class: "entrada", id: "lc-f" }, Object.entries(FORMAS).map(([k, v]) => h("option", { value: k, text: v })))), campo("Data", "lc-data", { type: "date", value: hojeBr(), max: hojeBr() })), erro);
   const ok = h("button", { class: "btn bloco", type: "submit", text: "Lançar custo" }); f.append(ok);
-  const d = folha("Lançar custo", f);
+  const d = folha("Lançar custo · " + s.titulo, f);
+  if (pre.descricao) document.getElementById("lc-d").value = pre.descricao; if (pre.valor_centavos) document.getElementById("lc-v").value = reaisParaCampo(pre.valor_centavos);
+  { const c = document.getElementById("lc-c"), fp = document.getElementById("lc-f"); if (pre.categoria && [...c.options].some(o => o.value === pre.categoria)) c.value = pre.categoria; if (pre.forma && [...fp.options].some(o => o.value === pre.forma)) fp.value = pre.forma; if (pre.data) document.getElementById("lc-data").value = pre.data; }
   import("/voz.js").then(m => f.prepend(m.entradaDeFala(cx, r => {                      // falar preenche; quem registra é o botão
     document.getElementById("lc-d").value = r.descricao; if (r.valorCentavos) document.getElementById("lc-v").value = reaisParaCampo(r.valorCentavos);
     const c = document.getElementById("lc-c"), fp = document.getElementById("lc-f"); if ([...c.options].some(o => o.value === r.categoria)) c.value = r.categoria; if (r.forma && [...fp.options].some(o => o.value === r.forma)) fp.value = r.forma;

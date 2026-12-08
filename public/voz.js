@@ -31,15 +31,19 @@ export function entradaDeFala(cx, aoEntender) {
 }
 
 const EXEMPLOS = ["Gastei 85 de material", "Paguei 40 reais de almoço no pix", "Recebi 350 do cliente em dinheiro", "Coloquei 120 de gasolina ontem"];
-export function lancarFalando(cx) {
-  const { h, folha } = cx, res = h("div", { class: "voz-res" });
+export async function lancarFalando(cx) {
+  const { h, folha, api } = cx, res = h("div", { class: "voz-res" });
+  let atend = []; try { atend = (await api("/servicos?status=andamento")).itens; } catch { /* sem atendimento: só caixa */ }
   const mostrar = r => {
+    const ent = r.tipo === "entrada", sel = h("select", { class: "entrada", "aria-label": "Onde lançar" }, atend.map(a => h("option", { value: a.id, text: `Custo do serviço: ${a.titulo}` })), h("option", { value: "", text: "Só no caixa (não é de um serviço)" }));
+    sel.value = !ent && atend.length && r.noServico ? atend[0].id : "";
     const linha = (t, v) => h("div", { class: "rc-par" }, h("span", { text: t }), h("b", { text: v }));
-    const ent = r.tipo === "entrada", dia = r.diasAtras ? hojeMais(-r.diasAtras).split("-").reverse().join("/") : "hoje";
+    const dia = r.diasAtras ? hojeMais(-r.diasAtras).split("-").reverse().join("/") : "hoje";
     res.replaceChildren(h("section", { class: "card voz-conf" }, h("h2", { text: "Entendi assim. Confira:" }), h("p", { class: "muted", text: `“${r.texto}”` }),
       linha("Tipo", ent ? "Entrada (recebi)" : "Saída (gastei)"), linha("Valor", r.valorCentavos ? formatarReais(r.valorCentavos) : "não entendi"), linha("Categoria", r.categoria || "escolha na próxima tela"), linha("Forma", r.forma || "escolha na próxima tela"), linha("Dia", dia),
       r.avisos.length ? h("p", { class: "erro", role: "note", text: r.avisos.join(" ") }) : null,
-      h("button", { class: "btn bloco", type: "button", text: "Conferir e registrar", onclick: () => { d.close(); cx.lancar(r.tipo, { valor_centavos: r.valorCentavos || undefined, descricao: r.descricao, categoria: r.categoria, forma: r.forma, data: r.diasAtras ? hojeMais(-r.diasAtras) : undefined }); } }),
+      !ent && atend.length ? h("div", { class: "campo" }, h("label", { text: "Onde lançar" }), sel) : null,
+      h("button", { class: "btn bloco", type: "button", text: "Conferir e registrar", onclick: () => { d.close(); const pre = { valor_centavos: r.valorCentavos || undefined, descricao: r.descricao, categoria: r.categoria, forma: r.forma, data: r.diasAtras ? hojeMais(-r.diasAtras) : undefined }; if (sel.value && !ent) return cx.custoNoServico(sel.value, pre); cx.lancar(r.tipo, { valor_centavos: r.valorCentavos || undefined, descricao: r.descricao, categoria: r.categoria, forma: r.forma, data: r.diasAtras ? hojeMais(-r.diasAtras) : undefined }); } }),
       h("button", { class: "btn link", type: "button", text: ent ? "Não, eu gastei esse dinheiro" : "Não, eu recebi esse dinheiro", onclick: () => mostrar({ ...r, tipo: ent ? "saida" : "entrada", categoria: "" }) })));
   };
   const d = folha("Lançar falando", h("div", { class: "form" }, h("p", { class: "muted", text: "Fale ou digite o que aconteceu. O app preenche e você confere antes de registrar." }), entradaDeFala(cx, mostrar),

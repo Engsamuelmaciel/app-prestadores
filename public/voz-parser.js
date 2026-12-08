@@ -30,9 +30,9 @@ export function palavrasParaDigitos(texto) {
 }
 
 const NUM = String.raw`\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?`, num = s => Number(String(s).replace(/\./g, "").replace(",", "."));
-const CAT_SAIDA = [["Combustível", /gasolina|diesel|combustivel|etanol|alcool|abasteci|abastecimento/], ["Alimentação", /almoco|janta|jantar|lanche|comida|marmita|refeicao|cafe da/],
+const CAT_SAIDA = [["Combustível", /gasolina|diesel|combustivel|etanol|alcool|abasteci|abastecimento/], ["Alimentação", /alimentacao|almoco|janta|jantar|lanche|comida|marmita|refeicao|cafe da/],
   ["Ferramentas", /ferramenta|furadeira|broca|alicate|martelo|serra\b|trena/], ["Impostos e taxas", /imposto|\btaxa\b|\bdas\b|\bmei\b|inss|alvara|\bart\b/],
-  ["Marketing", /anuncio|propaganda|panfleto|cartao de visita|impulsion|instagram/], ["Transporte", /uber|taxi|passagem|onibus|pedagio|estacionamento|carreto|\bfrete\b|balsa/],
+  ["Marketing", /marketing|anuncio|propaganda|panfleto|cartao de visita|impulsion|instagram/], ["Transporte", /transporte|uber|taxi|passagem|onibus|pedagio|estacionamento|carreto|\bfrete\b|balsa/],
   ["Material", /material|tinta|cimento|parafuso|tubo|\bfio\b|cabo|tomada|areia|tijolo|piso|cola\b|pecas?\b|lampada|torneira|registro/]];
 const CAT_ENTRADA = [["Venda de material", /\bvendi\b|venda de material|vendi material/], ["Serviços", /servico|trabalho|diaria|instalacao|reforma|pintura|conserto|visita|cliente|obra/]];
 const FORMAS = [["pix", /\bpix\b/], ["dinheiro", /dinheiro|especie/], ["cartao", /cartao|debito|credito/], ["transferencia", /transferencia|\bted\b|\bdoc\b/], ["boleto", /boleto/]];
@@ -40,12 +40,13 @@ const ENTRADA = /\b(recebi|recebimento|me pagou|me pagaram|me depositaram|caiu n
 
 export function interpretarFala(entrada) {
   const original = String(entrada ?? "").trim().replace(/\s+/g, " ");
-  const r = { texto: original, tipo: null, valorCentavos: null, categoria: "", forma: "", diasAtras: 0, descricao: original.slice(0, 100), avisos: [] };
+  const r = { texto: original, tipo: null, valorCentavos: null, categoria: "", forma: "", diasAtras: 0, descricao: original.slice(0, 100), noServico: false, avisos: [] };
   const t = palavrasParaDigitos(original).replace(/r\$/g, " reais ").replace(/(\d+(?:,\d+)?)\s*k\b/g, (_, n) => String(Math.round(Number(n.replace(",", ".")) * 1000))).replace(/\s+/g, " ");
   if (!t) return r;
   r.tipo = ENTRADA.test(t) ? "entrada" : "saida";
   for (const [k, re] of FORMAS) if (re.test(t)) { r.forma = k; break; }
   if (/\banteontem\b/.test(t)) r.diasAtras = 2; else if (/\bontem\b/.test(t)) r.diasAtras = 1;
+  r.noServico = r.tipo === "saida" && /\b(servico|atendimento|obra|executando|fazendo|nesse|neste|desse|deste)\b/.test(t);   // "no serviço que estou executando"
   const lista = r.tipo === "entrada" ? CAT_ENTRADA : CAT_SAIDA;
   r.categoria = (lista.find(([, re]) => re.test(t)) || [r.tipo === "entrada" ? "Serviços" : ""])[0];
   const m50 = new RegExp(`(${NUM})\\s*(?:reais)?\\s*e\\s*(\\d{1,2})\\s*(?:centavos)?\\b`).exec(t);
@@ -53,6 +54,7 @@ export function interpretarFala(entrada) {
   if (m50 && (/reais/.test(m50[0]) || /centavos/.test(m50[0]))) v = Math.round((Math.floor(num(m50[1])) + Number(m50[2].padEnd(2, "0")) / 100) * 100);
   else { const m = new RegExp(`(?:gastei|paguei|pago|deu|total|custou|foi|recebi|por|de|com|pagou)\\s+(?:reais\\s+)?(${NUM})\\b`).exec(t) || new RegExp(`(${NUM})\\s*reais`).exec(t) || new RegExp(`(${NUM})\\b`).exec(t); if (m) v = Math.round(num(m[1]) * 100); }
   r.valorCentavos = v && Number.isFinite(v) && v >= 1 && v <= 99_999_999_99 ? v : null;
+  if (r.descricao.length > 40 && r.categoria) r.descricao = r.categoria;   // frase longa vira só a categoria
   if (r.valorCentavos === null) r.avisos.push("Não entendi o valor. Diga ou digite, por exemplo: “gastei 85 de material”.");
   if (r.tipo === "saida" && !r.categoria) r.avisos.push("Não entendi o tipo do gasto. Escolha na lista.");
   return r;

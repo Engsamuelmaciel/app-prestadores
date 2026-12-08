@@ -15,3 +15,9 @@ test("voz: tipo, categoria, forma e dia", () => {
   assert.ok(interpretarFala("gastei bastante").avisos.length >= 1);          // sem valor: pede para conferir
   assert.equal(interpretarFala("").tipo, null);
 });
+
+test("voz: 'no serviço que estou executando' marca o custo do serviço; frase longa vira a categoria", () => {
+  const r = interpretarFala("lance para mim r$ 150 de alimentação e serviço que eu tô executando");
+  assert.deepEqual([r.tipo, r.valorCentavos, r.categoria, r.noServico, r.descricao], ["saida", 15000, "Alimentação", true, "Alimentação"]);
+  assert.equal(interpretarFala("gastei 40 de almoço").noServico, false);
+});

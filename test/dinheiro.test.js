@@ -55,3 +55,13 @@ test("onde melhorar: variação de 10 %", () => {
   assert.equal(v.precomais, 3175);
   assert.ok(v.precomenos < 0);
 });
+
+import { lucro as lucroSrv, deixouDeGanhar } from "../public/servico-modelo.js";
+test("lucro do serviço e quanto deixou de ganhar (conferido à mão)", () => {
+  // valor 1.000,00, imposto 6% = 60,00, custos 350,00 -> lucro 590,00 -> margem 59%
+  assert.deepEqual(lucroSrv(100000, 600, 35000), { imposto: 6000, lucro: 59000, margemBp: 5900 });
+  assert.deepEqual(lucroSrv(0, 600, 5000), { imposto: 0, lucro: -5000, margemBp: 0 });                 // prejuízo sem divisão por zero
+  assert.deepEqual(deixouDeGanhar({ combinado: 100000, final: 90000, previsto: 30000, real: 38000, naoRecebido: 20000, recusados: 5000 }),
+    { desconto: 10000, custoAcima: 8000, naoRecebido: 20000, recusados: 5000, total: 43000 });
+  assert.equal(deixouDeGanhar({ combinado: 100000, final: 120000, previsto: 30000, real: 25000 }).total, 0);   // ganhou a mais / gastou menos: nada perdido
+});

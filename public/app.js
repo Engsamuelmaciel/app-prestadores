@@ -149,7 +149,7 @@ function telaPrimeiraVez() {
 
 // ---------- casca ----------
 const ABAS = [["inicio", "Início", "home"], ["agenda", "Agenda", "cal"], ["orcamentos", "Orçamentos", "doc"], ["financeiro", "Financeiro", "coin"], ["mais", "Mais", "sliders"]];
-const PAI = { calculadora: "orcamentos", servicos: "mais", ajustes: "mais", pagina: "mais", clientes: "mais" };
+const PAI = { calculadora: "orcamentos", trabalhos: "mais", lucro: "mais", servicos: "mais", ajustes: "mais", pagina: "mais", clientes: "mais" };
 function casca(titulo, conteudo, fab, larga, voltar) {
   raiz.replaceChildren(...[
     h("header", { class: "topo" }, voltar ? h("button", { class: "btn sec mini", type: "button", "aria-label": "Voltar", onclick: () => { estado.aba = voltar; desenhar(); window.scrollTo(0, 0); } }, ic("voltar")) : h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
@@ -164,7 +164,7 @@ const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }),
 function desenhar() {
   if (!estado.eu) return telaAuth();
   if (!estado.eu.parametros.configurado) return telaPrimeiraVez();
-  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, agenda: telaAgenda, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
+  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, agenda: telaAgenda, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, trabalhos: telaTrabalhos, lucro: telaLucro, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
 }
 
 let modIni;
@@ -308,6 +308,8 @@ function ctxOrc() {
   cx.lancar = tipo => carregarFin().then(m => m.formLancamento(cx, tipo));
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
+  cx.novoServico = (base, rec) => carregarSrv().then(async m => { if (!estado.clientes) await carregarClientes(); if (!estado.catalogo) await carregarCatalogo(); m.formServico(cx, base, rec); });
+  cx.verServico = (id, rec) => carregarSrv().then(m => m.detalhe(cx, id, rec));
   cx.verCobrancas = () => { estado.fin = { ...(estado.fin || {}), sub: "contas", tipoConta: "receber", sit: "aberta" }; cx.irPara("financeiro"); };
   cx.depoisDeSalvar = id => { if (["calculadora", "inicio"].includes(estado.aba)) { estado.aba = "orcamentos"; desenhar(); } };
   return cx;
@@ -338,6 +340,19 @@ async function telaFinanceiro() {
   try { const m = await carregarFin(), no = await m.montarFinanceiro(ctxOrc()); if (estado.aba === "financeiro") casca("Financeiro", no, ["Novo", novo]); }
   catch (e) { if (estado.aba === "financeiro") casca("Financeiro", h("div", { class: "erro", text: e.message })); }
 }
+let modSrv;
+const carregarSrv = () => (modSrv ||= import("/servicos.js"));
+async function telaTrabalhos() {
+  const cx = ctxOrc(), novo = () => cx.novoServico();
+  casca("Meus serviços", esqueleto(), ["Novo serviço", novo], false, "mais");
+  try { if (!estado.clientes) await carregarClientes(); const m = await carregarSrv(), no = await m.montarServicos(cx); if (estado.aba === "trabalhos") casca("Meus serviços", no, ["Novo serviço", novo], false, "mais"); }
+  catch (e) { if (estado.aba === "trabalhos") casca("Meus serviços", h("div", { class: "erro", text: e.message }), null, false, "mais"); }
+}
+async function telaLucro() {
+  casca("Lucro", esqueleto(), null, false, "mais");
+  try { const m = await carregarSrv(), no = await m.montarLucro(ctxOrc()); if (estado.aba === "lucro") casca("Lucro", no, null, false, "mais"); }
+  catch (e) { if (estado.aba === "lucro") casca("Lucro", h("div", { class: "erro", text: e.message }), null, false, "mais"); }
+}
 async function telaCalculadora() {
   casca("Calculadora de preço", esqueleto(), null, false, "orcamentos");
   try { const m = await carregarOrc(); if (estado.aba === "calculadora") casca("Calculadora de preço", m.montarCalculadora(ctxOrc()), null, false, "orcamentos"); }
@@ -345,7 +360,7 @@ async function telaCalculadora() {
 }
 function telaMais() {
   const linha = (icone, t, sub, aba) => h("button", { class: "card item", type: "button", onclick: () => { estado.aba = aba; desenhar(); window.scrollTo(0, 0); } }, ic(icone), h("div", { class: "corpo" }, h("b", { text: t }), h("div", { class: "sub", text: sub })));
-  casca("Mais", [linha("users", "Clientes", "Quem você atende", "clientes"), linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("work", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
+  casca("Mais", [linha("users", "Clientes", "Quem você atende", "clientes"), linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("work", "Meus serviços", "Custos, lucro previsto e real", "trabalhos"), linha("coin", "Lucro", "Quanto sobrou de verdade", "lucro"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("doc", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
 }
 
 // ---------- ajustes ----------

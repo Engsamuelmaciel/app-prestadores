@@ -47,3 +47,8 @@
   Cache-Control: no-cache
 /inicio.js
   Cache-Control: no-cache
+
+/servicos.js
+  Cache-Control: no-cache
+/servico-modelo.js
+  Cache-Control: no-cache

@@ -1,4 +1,5 @@
 import { rotasVitrine, dadosPublicos, paginaPublica } from "./vitrine.js";
+import { rotasServicos } from "./servicos.js";
 import { rotaInicio } from "./inicio.js";
 import { rotasAgenda } from "./agenda.js";
 import { rotasFinanceiro } from "./financeiro.js";
@@ -257,6 +258,7 @@ export default {
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
       if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
       if (p.startsWith("/api/orcamentos")) return await rotasOrcamentos(req, db, s, p, url);
+      if (p === "/api/servicos" || p.startsWith("/api/servicos/")) return await rotasServicos(req, db, s, p, url);
       if (p === "/api/inicio" && req.method === "GET") return await rotaInicio(db, s);
       if (p === "/api/agenda" || p.startsWith("/api/agenda/")) return await rotasAgenda(req, db, s, p, url);
       if (/^\/api\/(lancamentos|contas|financeiro)(\/|$)/.test(p)) return await rotasFinanceiro(req, db, s, p, url);

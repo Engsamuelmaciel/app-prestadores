@@ -60,3 +60,10 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 ## Tela inicial (`GET /api/inicio`, `src/inicio.js`, `public/inicio.js`)
 - Uma chamada traz tudo: resultado e saldo, série de 6 meses, contas atrasadas (receber/pagar) e a vencer em 7 dias, orçamentos aguardando/vencendo em 3 dias/aprovados sem cobrança, pedidos novos, agenda de hoje e amanhã. Teste com números conferidos à mão e isolamento.
 - Tela: saudação por horário (BRT), cartão "Sobrou neste mês" com gráfico SVG de 6 meses e saldo em caixa, 4 atalhos (novo orçamento, marcar serviço, registrar entrada, calculadora), "Pede sua atenção" (só aparece o que tem pendência; cada linha leva ao filtro certo), "Hoje na agenda" (próximo compromisso destacado), "A receber em 7 dias" e "Sua hora vale", primeiros passos (some quando completos). `/api/eu` passou a trazer `negocio.pagina_publicada`. SW `app-v7`. 48 testes.
+
+## Fatia 4 (parte 2): Serviços com custo e lucro
+- Serviço (`src/servicos.js`, migração 007, tela `public/servicos.js`, menu Mais → "Meus serviços" e "Lucro"): nasce de orçamento aprovado (botão "Criar serviço"), do catálogo ou avulso. Código SRV-AAAA-NNNN. Custos previstos × reais; imposto guardado na criação.
+- Pagar despesa durante o serviço sai do caixa. Concluir: pede valor faturado, custo real de cada linha (paguei / a pagar), quanto recebeu (resto vira contas a receber em parcelas). Mostra lucro real, margem e "quanto deixou de ganhar" (desconto, custo acima, não recebido, orçamentos recusados).
+- Cancelar exige motivo; despesa já paga fica como perda (fora do lucro).
+- Relatório de lucro (`GET /api/servicos/lucro`): totais, mais/menos lucrativos, por cliente.
+- Testes: 52 automáticos + navegador (390/1366 px). Pendente: migração 007 no banco remoto e deploy.

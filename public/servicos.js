@@ -1,0 +1,180 @@
+// Serviços (o trabalho de verdade) e lucro: previsto × real, quanto deixou de ganhar. Carregado só quando a pessoa abre.
+import { paraCentavos, formatarReais, formatarPct, reaisParaCampo } from "/dinheiro.js";
+import { CATEGORIAS, FORMAS, dividirParcelas, somarMeses } from "/financeiro-modelo.js";
+import { lucro, deixouDeGanhar } from "/servico-modelo.js";
+
+const hojeBr = (d = 0) => new Date(Date.now() - 3 * 3600e3 + d * 86400e3).toISOString().slice(0, 10);
+const dBr = iso => iso.split("-").reverse().join("/");
+const ST = { agendado: "Agendado", andamento: "Em andamento", concluido: "Concluído", cancelado: "Cancelado" };
+const CLS = { agendado: "enviado", andamento: "enviado", concluido: "aprovado", cancelado: "rascunho" };
+const erroBox = h => h("div", { class: "erro", role: "alert", hidden: true });
+const falha = (h, e, retry) => [h("div", { class: "erro", text: e.message }), h("button", { class: "btn sec", type: "button", text: "Tentar de novo", onclick: retry })];
+const reais = c => formatarReais(c);
+const corLucro = v => v < 0 ? "neg" : "pos";
+
+// ================= lista =================
+export async function montarServicos(cx) {
+  const { h, api, ic, estado } = cx, f = estado.srv ||= { filtro: "aberto" };
+  const chips = h("div", { class: "chips", role: "group", "aria-label": "Filtrar serviços" }, [["aberto", "Em aberto"], ["concluido", "Concluídos"], ["cancelado", "Cancelados"], ["", "Todos"]]
+    .map(([v, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(f.filtro === v), text: t, onclick: () => { f.filtro = v; cx.recarregarAba(); } })));
+  const lista = h("div", { class: "lista" }, h("div", { class: "esq" }));
+  const carregar = async () => {
+    let it; try { it = (await api("/servicos" + (f.filtro ? "?status=" + f.filtro : ""))).itens; } catch (e) { return lista.replaceChildren(...falha(h, e, carregar)); }
+    if (!it.length) return lista.replaceChildren(h("div", { class: "vazio card" }, ic("work"), h("h2", { text: f.filtro === "aberto" ? "Nenhum serviço em aberto" : "Nada por aqui" }),
+      h("p", { text: "Um serviço guarda o que foi combinado, o que você gastou e quanto sobrou de verdade." }), h("button", { class: "btn", type: "button", onclick: () => formServico(cx) }, ic("plus"), "Criar serviço")));
+    lista.replaceChildren(...it.map(s => h("button", { class: "card item", type: "button", onclick: () => detalhe(cx, s.id, carregar) },
+      h("div", { class: "corpo" }, h("b", { text: s.titulo }), h("div", { class: "sub", text: [s.codigo, s.cliente_nome || "Sem cliente", s.data_prevista && s.status !== "concluido" ? "previsto " + dBr(s.data_prevista) : null].filter(Boolean).join(" · ") })),
+      h("div", { class: "dir" }, h("div", { class: "preco", text: reais(s.status === "concluido" ? s.valor_final_centavos : s.valor_combinado_centavos) }), h("span", { class: "selo st-" + CLS[s.status], text: ST[s.status] })))));
+  };
+  cx.aoSalvarSrv = carregar; carregar();
+  return [chips, lista];
+}
+
+// ================= formulário =================
+export function formServico(cx, base = {}, recarregar) {
+  const { h, api, aviso, folha, campo, val, enviar, ic } = cx, edit = !!base.id, doOrc = base.origem === "orcamento";
+  const erro = erroBox(h), linhas = h("div", { class: "linhas" }); let catalogoId = null;
+  const catSel = () => h("select", { class: "entrada lc-c", "aria-label": "Categoria do custo" }, h("option", { value: "", text: "Sem categoria" }), CATEGORIAS.saida.map(c => h("option", { value: c, text: c })));
+  const linha = (c = {}) => {
+    const sel = catSel(); sel.value = c.categoria || "";
+    const l = h("div", { class: "linha-item", "data-id": c.id || "" }, h("input", { class: "entrada lc-d", "aria-label": "Descrição do custo", placeholder: "Ex.: Material elétrico", maxlength: 100, value: c.descricao || "" }),
+      h("div", { class: "li-n" }, sel, h("input", { class: "entrada lc-v", "aria-label": "Valor previsto em reais", inputmode: "decimal", placeholder: "0,00", value: c.previsto_centavos ? reaisParaCampo(c.previsto_centavos) : "" }),
+        c.pago ? h("span", { class: "selo", text: "pago" }) : h("button", { class: "btn sec mini", type: "button", "aria-label": "Remover custo", onclick: () => l.remove() }, ic("x"))));
+    if (c.pago) l.querySelectorAll("input,select").forEach(x => x.disabled = true);
+    return l;
+  };
+  const cli = h("select", { class: "entrada", id: "sv-cli", "aria-label": "Cliente", disabled: doOrc }, h("option", { value: "", text: "Sem cliente cadastrado" }), (cx.estado.clientes || []).map(c => h("option", { value: c.id, text: c.nome })));
+  const cat = cx.estado.catalogo || [];
+  const doCatalogo = !edit && cat.length ? h("select", { class: "entrada", "aria-label": "Começar de um serviço do catálogo", onchange: ev => { const s = cat.find(x => x.id === ev.target.value); if (!s) return; catalogoId = s.id; document.getElementById("sv-tit").value = s.nome; document.getElementById("sv-val").value = reaisParaCampo(s.preco_centavos); linhas.replaceChildren(...(s.custo_estimado_centavos ? [linha({ descricao: "Custo estimado", previsto_centavos: s.custo_estimado_centavos })] : [])); } },
+    h("option", { value: "", text: "Começar de um serviço do meu catálogo (opcional)" }), cat.map(s => h("option", { value: s.id, text: `${s.nome} · ${reais(s.preco_centavos)}` }))) : null;
+  const previa = h("p", { class: "muted", "aria-live": "polite" });
+  const fm = h("form", { class: "form", novalidate: true }, doCatalogo,
+    campo("O que será feito", "sv-tit", { maxlength: 100, value: base.titulo || "", disabled: doOrc, placeholder: "Ex.: Reforma do banheiro" }),
+    h("div", { class: "campo" }, h("label", { for: "sv-cli", text: "Cliente" }), cli),
+    h("div", { class: "grade2" }, campo("Valor combinado", "sv-val", { inputmode: "decimal", prefixo: "R$", value: base.valor_combinado_centavos ? reaisParaCampo(base.valor_combinado_centavos) : "", disabled: doOrc, placeholder: "0,00" }), campo("Data prevista", "sv-data", { type: "date", value: base.data_prevista || "" })),
+    h("div", { class: "campo" }, h("span", { class: "rotulo-peq", text: "O que você espera gastar" }), linhas, h("button", { class: "btn sec", type: "button", onclick: () => { linhas.append(linha()); linhas.lastChild.querySelector("input").focus(); } }, ic("plus"), "Adicionar custo")), previa,
+    campo("Observações (opcional)", "sv-obs", { tipo: "textarea", maxlength: 500 }));
+  const ok = h("button", { class: "btn bloco", type: "submit", text: edit ? "Salvar alterações" : "Criar serviço" }); fm.append(erro, ok);
+  const d = folha(edit ? "Editar serviço" : "Novo serviço", fm);
+  document.getElementById("sv-obs").value = base.observacoes || ""; if (base.cliente_id) cli.value = base.cliente_id;
+  (base.custos || []).forEach(c => linhas.append(linha(c)));
+  const custosLidos = () => [...linhas.children].map((l, n) => { const v = l.querySelector(".lc-v").value.trim() ? paraCentavos(l.querySelector(".lc-v").value) : 0; if (v == null) throw new Error(`Custo ${n + 1}: use um valor como 50,00.`);
+    return { id: l.dataset.id || undefined, descricao: l.querySelector(".lc-d").value, categoria: l.querySelector(".lc-c").value, previsto_centavos: v }; }).filter(c => !(c.descricao === "" && !c.previsto_centavos));
+  const prever = () => { try { const v = paraCentavos(val("sv-val")) || 0, cs = custosLidos().reduce((t, c) => t + c.previsto_centavos, 0), imp = cx.eu.parametros.imposto_bp, r = lucro(v, imp, cs);
+    previa.textContent = v ? `Se tudo sair como combinado, sobram ${reais(r.lucro)} (${formatarPct(r.margemBp)}) depois de imposto e custos.` : ""; } catch { previa.textContent = ""; } };
+  fm.addEventListener("input", prever); prever();
+  fm.addEventListener("submit", ev => { ev.preventDefault(); enviar(ok, erro, async () => {
+    const v = val("sv-val").trim() ? paraCentavos(val("sv-val")) : 0; if (v == null) throw new Error("Valor: use um número como 800,00.");
+    const corpo = { titulo: val("sv-tit"), cliente_id: val("sv-cli") || undefined, valor_combinado_centavos: v, data_prevista: val("sv-data") || undefined, observacoes: val("sv-obs"), custos: custosLidos(), catalogo_id: catalogoId || undefined, orcamento_id: !edit && doOrc ? base.orcamento_id : undefined };
+    const r = await api(edit ? "/servicos/" + base.id : "/servicos", edit ? "PUT" : "POST", corpo);
+    d.close(); await (recarregar || cx.aoSalvarSrv)?.(); aviso("Serviço salvo."); if (!edit) detalhe(cx, r.id, recarregar || cx.aoSalvarSrv);
+  }); });
+  document.getElementById(edit ? "sv-obs" : "sv-tit").focus();
+}
+
+// ================= detalhe =================
+export async function detalhe(cx, id, recarregar) {
+  const { h, api, aviso, folha, campo, val, enviar, ic } = cx;
+  let s; try { s = await api("/servicos/" + id); } catch (e) { return aviso(e.message); }
+  const erro = erroBox(h), corpo = h("div", { class: "form" }), d = folha(s.codigo, corpo), ativo = ["agendado", "andamento"].includes(s.status);
+  const reabrir = async msg => { d.close(); await recarregar?.(); if (msg) aviso(msg); };
+  const btn = (txt, fn, cls = "btn sec bloco") => { const b = h("button", { class: cls, type: "button", text: txt }); b.addEventListener("click", () => enviar(b, erro, fn)); return b; };
+  const res = (rot, v, cls) => h("div", {}, h("span", { class: "rotulo-peq", text: rot }), h("b", { class: cls || "", text: v }));
+  const linhaCusto = c => h("li", {}, h("div", {}, c.descricao, h("small", { text: `previsto ${reais(c.previsto_centavos)}${c.categoria ? " · " + c.categoria : ""}` })),
+    h("span", { class: "v" }, c.pago ? h("span", {}, reais(c.real_centavos ?? 0), " ", h("span", { class: "selo", text: "pago" })) : s.status === "concluido" ? h("span", { text: c.real_centavos != null ? reais(c.real_centavos) : "—" }) :
+      ativo ? h("button", { class: "btn sec mini", type: "button", text: "Pagar", onclick: () => pagar(c) }) : "—"));
+  const pagar = c => {
+    const e2 = erroBox(h), f2 = h("form", { class: "form", novalidate: true }, campo("Quanto pagou", "pg-val", { inputmode: "decimal", prefixo: "R$", value: reaisParaCampo(c.previsto_centavos || 0) }), campo("Data", "pg-data", { type: "date", value: hojeBr(), max: hojeBr() }),
+      h("div", { class: "campo" }, h("label", { for: "pg-forma", text: "Forma" }), h("select", { class: "entrada", id: "pg-forma" }, Object.entries(FORMAS).map(([k, v]) => h("option", { value: k, text: v })))), e2);
+    const ok = h("button", { class: "btn bloco", type: "submit", text: "Registrar pagamento (sai do caixa)" }); f2.append(ok);
+    const d2 = folha(c.descricao, f2);
+    f2.addEventListener("submit", ev => { ev.preventDefault(); enviar(ok, e2, async () => { const v = paraCentavos(val("pg-val")); if (!v) throw new Error("Informe o valor pago, por exemplo 120,00.");
+      await api(`/servicos/${id}/custos/${c.id}/pagar`, "POST", { real_centavos: v, data: val("pg-data"), forma: val("pg-forma") }); d2.close(); d.close(); await recarregar?.(); detalhe(cx, id, recarregar); aviso("Despesa registrada no caixa."); }); });
+  };
+  const topo = [h("div", { class: "linha-sp" }, h("span", { class: "selo st-" + CLS[s.status], text: ST[s.status] }), h("b", { text: reais(s.status === "concluido" ? s.valor_final_centavos : s.valor_combinado_centavos) })),
+    h("h3", { text: s.titulo }), s.cliente_nome ? h("p", { class: "muted", text: "Cliente: " + s.cliente_nome }) : null, s.data_prevista && ativo ? h("p", { class: "muted", text: "Previsto para " + dBr(s.data_prevista) }) : null, s.motivo ? h("p", { class: "muted", text: "Motivo do cancelamento: " + s.motivo }) : null].filter(Boolean);
+  const lp = s.lucro_previsto, lr = s.lucro_real;
+  const bloco = h("section", { class: "card calc-res" }, h("div", { class: "oc-sub", text: lr ? "Previsto × real" : "Lucro previsto" }),
+    lr ? h("div", { class: "calc-grade" }, res("Faturado", reais(s.valor_final_centavos)), res("Custos reais", reais(s.custos_reais_centavos)), res("Lucro real", reais(lr.lucro), corLucro(lr.lucro))) :
+      h("div", { class: "calc-grade" }, res("Combinado", reais(s.valor_combinado_centavos)), res("Custos previstos", reais(s.custos_previstos_centavos)), res("Lucro previsto", reais(lp.lucro), corLucro(lp.lucro))),
+    h("p", { class: "muted", text: lr ? `Imposto ${reais(lr.imposto)} · margem real ${formatarPct(lr.margemBp)} · previsto era ${reais(lp.lucro)} (${formatarPct(lp.margemBp)})` : `Imposto ${reais(lp.imposto)} · margem prevista ${formatarPct(lp.margemBp)}` }),
+    lr ? blocoDeixou(h, s.deixou_de_ganhar) : null);
+  const contas = s.contas.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Cobranças e contas deste serviço" }), h("ul", { class: "oc-itens" }, s.contas.map(c => h("li", {}, h("div", {}, `${c.tipo === "receber" ? "A receber" : "A pagar"}${c.parcela_total > 1 ? ` ${c.parcela_n}/${c.parcela_total}` : ""}`, h("small", { text: `${c.status === "aberta" ? "vence " + dBr(c.vencimento) : c.status}` })), h("span", { class: "v", text: reais(c.valor_centavos) }))))) : null;
+  const acoes = [];
+  if (s.status === "agendado") acoes.push(btn("Iniciar serviço", async () => { await api(`/servicos/${id}/iniciar`, "POST", {}); await reabrir("Serviço em andamento."); detalhe(cx, id, recarregar); }, "btn bloco"));
+  if (ativo) { acoes.push(btn("Concluir serviço", async () => { d.close(); concluir(cx, s, recarregar); }, s.status === "agendado" ? "btn sec bloco" : "btn bloco"),
+    btn("Marcar na agenda", async () => { d.close(); cx.agendar({ titulo: s.titulo, cliente_id: s.cliente_id || undefined, cliente_nome: s.cliente_nome, cliente_whatsapp: s.cliente_whatsapp, valor_centavos: s.valor_combinado_centavos, data: s.data_prevista || undefined }); }),
+    btn("Editar", async () => { d.close(); formServico(cx, s, recarregar); }),
+    campo("Cancelar serviço (motivo)", "sc-mot", { maxlength: 200 }), erro, btn("Cancelar serviço", async () => { await api(`/servicos/${id}/cancelar`, "POST", { motivo: val("sc-mot") }); await reabrir("Serviço cancelado."); }, "btn perigo bloco")); }
+  else acoes.push(erro);
+  corpo.append(...topo, bloco, s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Custos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null, contas, ...acoes);
+  corpo.replaceChildren(...[...corpo.children].filter(Boolean));
+}
+function blocoDeixou(h, x) {
+  const li = (t, v, dica) => v ? h("li", {}, h("div", {}, t, h("small", { text: dica })), h("span", { class: "v", text: reais(v) })) : null;
+  return h("div", {}, h("div", { class: "oc-sub", text: "Quanto você deixou de ganhar" }), x.total ? h("ul", { class: "oc-itens" }, ...[li("Desconto dado", x.desconto, "combinado − faturado"), li("Gastou além do previsto", x.custoAcima, "custos reais − previstos"), li("Faturado e ainda não recebido", x.naoRecebido, "contas em aberto"), li("Orçamentos recusados ou vencidos", x.recusados, "no período")].filter(Boolean),
+    h("li", {}, h("b", { text: "Total" }), h("b", { class: "v", text: reais(x.total) }))) : h("p", { class: "muted", text: "Nada. Você recebeu o combinado e gastou o previsto." }));
+}
+
+// ================= concluir =================
+function concluir(cx, s, recarregar) {
+  const { h, api, aviso, folha, campo, val, enviar, ic } = cx, erro = erroBox(h), linhas = h("div", { class: "linhas" }), previa = h("div", { class: "card calc-res", "aria-live": "polite" });
+  const abertos = s.custos.filter(c => !c.pago), pagos = s.custos.filter(c => c.pago);
+  const catSel = () => h("select", { class: "entrada cc-c", "aria-label": "Categoria" }, h("option", { value: "", text: "Sem categoria" }), CATEGORIAS.saida.map(c => h("option", { value: c, text: c })));
+  const linha = (c = {}, novo = false) => h("div", { class: "linha-item", "data-id": c.id || "", "data-novo": novo ? "1" : "" },
+    novo ? h("input", { class: "entrada cc-d", "aria-label": "Descrição do custo", placeholder: "Custo que apareceu", maxlength: 100 }) : h("b", { text: c.descricao }),
+    h("div", { class: "li-n lc-concl" }, novo ? catSel() : h("small", { class: "muted", text: "previsto " + reais(c.previsto_centavos) }), h("input", { class: "entrada cc-v", "aria-label": "Valor real em reais", inputmode: "decimal", placeholder: "Real", value: !novo && c.previsto_centavos ? reaisParaCampo(c.previsto_centavos) : "" }),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", class: "cc-p", checked: true }), "paguei")));
+  abertos.forEach(c => linhas.append(linha(c)));
+  const venc = h("div", { class: "grade2" }, campo("Parcelas do que falta", "co-par", { inputmode: "numeric", value: "1" }), campo("1º vencimento", "co-venc", { type: "date", value: hojeBr(7) })), vencC = campo("Vencimento das despesas a pagar", "co-vc", { type: "date", value: hojeBr(7) });
+  const lido = () => {
+    const final = paraCentavos(val("co-final") || "0"), rec = val("co-rec").trim() === "" ? final : paraCentavos(val("co-rec"));
+    if (final == null || rec == null) throw new Error("Confira os valores digitados (use 900,00).");
+    const cs = [...linhas.children].map(l => { const v = l.querySelector(".cc-v").value.trim() === "" ? null : paraCentavos(l.querySelector(".cc-v").value); return { id: l.dataset.id || undefined, novo: !!l.dataset.novo, descricao: l.querySelector(".cc-d")?.value, categoria: l.querySelector(".cc-c")?.value, real: v, pago: l.querySelector(".cc-p").checked }; });
+    return { final, rec, cs };
+  };
+  const atualizar = () => {
+    let x; try { x = lido(); } catch { return previa.replaceChildren(h("p", { class: "muted", text: "Confira os valores digitados." })); }
+    const real = pagos.reduce((t, c) => t + (c.real_centavos || 0), 0) + x.cs.reduce((t, c) => t + (c.real || 0), 0), prev = s.custos_previstos_centavos, lr = lucro(x.final, s.imposto_bp, real), resto = Math.max(0, x.final - x.rec);
+    const dg = deixouDeGanhar({ combinado: s.valor_combinado_centavos, final: x.final, previsto: prev, real, naoRecebido: resto });
+    venc.hidden = resto <= 0; vencC.hidden = !x.cs.some(c => !c.pago && c.real > 0);
+    previa.replaceChildren(h("div", { class: "oc-sub", text: "Como vai ficar" }), h("div", { class: "calc-grade" }, h("div", {}, h("span", { class: "rotulo-peq", text: "Custos reais" }), h("b", { text: reais(real) })), h("div", {}, h("span", { class: "rotulo-peq", text: "Lucro real" }), h("b", { class: corLucro(lr.lucro), text: reais(lr.lucro) })), h("div", {}, h("span", { class: "rotulo-peq", text: "Margem" }), h("b", { text: formatarPct(lr.margemBp) }))),
+      h("p", { class: "muted", text: resto > 0 ? `Falta receber ${reais(resto)}: vira conta a receber.` : "Tudo recebido." }), dg.total ? h("p", { class: "muted", text: `Deixou de ganhar ${reais(dg.total)} (desconto ${reais(dg.desconto)}, gasto a mais ${reais(dg.custoAcima)}, a receber ${reais(dg.naoRecebido)}).` }) : null);
+  };
+  const fm = h("form", { class: "form", novalidate: true }, campo("Valor faturado (o que você cobrou no fim)", "co-final", { inputmode: "decimal", prefixo: "R$", value: reaisParaCampo(s.valor_combinado_centavos) }),
+    h("div", { class: "campo" }, h("span", { class: "rotulo-peq", text: "Quanto gastou de verdade (informe o valor real de cada custo, pode ser 0)" }), pagos.length ? h("p", { class: "muted", text: `Já pagos durante o serviço: ${pagos.map(c => c.descricao + " " + reais(c.real_centavos)).join(", ")}.` }) : null, linhas,
+      h("button", { class: "btn sec", type: "button", onclick: () => { linhas.append(linha({}, true)); linhas.lastChild.querySelector("input").focus(); atualizar(); } }, ic("plus"), "Apareceu outro custo")),
+    vencC, campo("Quanto você já recebeu?", "co-rec", { inputmode: "decimal", prefixo: "R$", value: reaisParaCampo(s.valor_combinado_centavos), placeholder: "0,00" }, "O que falta vira conta a receber."),
+    h("div", { class: "grade2" }, h("div", { class: "campo" }, h("label", { for: "co-forma", text: "Forma" }), h("select", { class: "entrada", id: "co-forma" }, Object.entries(FORMAS).map(([k, v]) => h("option", { value: k, text: v })))), campo("Data", "co-data", { type: "date", value: hojeBr(), max: hojeBr() })), venc, previa);
+  const ok = h("button", { class: "btn bloco", type: "submit", text: "Concluir e lançar no financeiro" }); fm.append(erro, ok);
+  const d = folha("Concluir " + s.codigo, fm);
+  fm.addEventListener("input", atualizar); fm.addEventListener("change", atualizar); atualizar();
+  fm.addEventListener("submit", ev => { ev.preventDefault(); enviar(ok, erro, async () => {
+    const x = lido(), custos = [];
+    for (const c of x.cs) { if (c.novo) { if (c.real) custos.push({ descricao: c.descricao, categoria: c.categoria, real_centavos: c.real, pago: c.pago }); continue; } if (c.real == null) throw new Error("Informe o valor real de cada custo (pode ser 0)."); custos.push({ id: c.id, real_centavos: c.real, pago: c.pago }); }
+    const r = await api(`/servicos/${s.id}/concluir`, "POST", { valor_final_centavos: x.final, recebido_centavos: x.rec, forma: val("co-forma"), data: val("co-data"), parcelas: Number(val("co-par")) || 1, vencimento: val("co-venc"), vencimento_custos: val("co-vc"), custos });
+    d.close(); await recarregar?.(); aviso(`Concluído. Lucro real: ${reais(r.lucro_real.lucro)}.`); detalhe(cx, s.id, recarregar);
+  }); });
+  document.getElementById("co-final").focus();
+}
+
+// ================= lucro =================
+export async function montarLucro(cx) {
+  const { h, api, ic, estado } = cx, f = estado.lucro ||= { de: hojeBr().slice(0, 7) + "-01", ate: hojeBr() };
+  const de = h("input", { class: "entrada", type: "date", id: "lu-de", value: f.de, "aria-label": "De" }), ate = h("input", { class: "entrada", type: "date", id: "lu-ate", value: f.ate, "aria-label": "Até" });
+  const ver = h("button", { class: "btn sec", type: "button", text: "Ver período", onclick: () => { f.de = de.value; f.ate = ate.value; cx.recarregarAba(); } });
+  const sai = h("div", { class: "form" }, h("div", { class: "esq" }));
+  (async () => {
+    let r; try { r = await api(`/servicos/lucro?de=${f.de}&ate=${f.ate}`); } catch (e) { return sai.replaceChildren(h("div", { class: "erro", text: e.message })); }
+    if (!r.servicos) return sai.replaceChildren(h("div", { class: "vazio card" }, ic("work"), h("h2", { text: "Nenhum serviço concluído neste período" }), h("p", { text: "Conclua um serviço para ver quanto sobrou de verdade." })));
+    const card = (t, v, c) => h("div", { class: "card mini-card" }, h("span", { class: "rotulo-peq", text: t }), h("b", { class: c || "", text: v }));
+    const rank = (t, l) => l.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: t }), h("ul", { class: "oc-itens" }, l.map(x => h("li", {}, h("button", { class: "linkbtn", type: "button", onclick: () => detalhe(cx, x.id, () => cx.recarregarAba()) }, h("span", { text: x.titulo }), h("small", { text: `${x.codigo} · margem ${formatarPct(x.margem_real_bp)}` })), h("span", { class: "v " + corLucro(x.lucro_real_centavos), text: reais(x.lucro_real_centavos) })))) ) : null;
+    sai.replaceChildren(...[
+      h("div", { class: "grade3" }, card("Faturado", reais(r.faturado_centavos)), card("Custos", reais(r.custos_reais_centavos), "neg"), card("Lucro real", reais(r.lucro_real_centavos), corLucro(r.lucro_real_centavos))),
+      h("p", { class: "muted", text: `${r.servicos} serviço${r.servicos > 1 ? "s" : ""} · margem real ${formatarPct(r.margem_real_bp)} · imposto ${reais(r.imposto_centavos)} · o previsto era ${reais(r.lucro_previsto_centavos)}` }),
+      h("section", { class: "card" }, blocoDeixou(h, r.deixou_de_ganhar), r.orcamentos_perdidos ? h("p", { class: "muted", text: `Orçamentos perdidos no período: ${r.orcamentos_perdidos}.` }) : null, r.despesas_em_cancelados_centavos ? h("p", { class: "muted", text: `Despesas em serviços cancelados (perda, fora da conta acima): ${reais(r.despesas_em_cancelados_centavos)}.` }) : null),
+      rank("Os que mais deram lucro", r.mais_lucrativos), rank("Os que menos deram lucro", r.menos_lucrativos),
+      r.por_cliente.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Por cliente" }), h("ul", { class: "oc-itens" }, r.por_cliente.map(c => h("li", {}, h("div", {}, c.cliente, h("small", { text: `${c.servicos} serviço${c.servicos > 1 ? "s" : ""} · faturou ${reais(c.faturado_centavos)}` })), h("span", { class: "v " + corLucro(c.lucro_centavos), text: reais(c.lucro_centavos) }))))) : null].filter(Boolean));
+  })();
+  return [h("div", { class: "grade2" }, h("div", { class: "campo" }, h("label", { for: "lu-de", text: "De" }), de), h("div", { class: "campo" }, h("label", { for: "lu-ate", text: "Até" }), ate)), ver, sai];
+}

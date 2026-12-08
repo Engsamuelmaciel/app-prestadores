@@ -323,3 +323,5 @@ select.entrada { appearance: auto; }
 .ini-amanha { margin-top: 8px; }
 .ini-stat { text-align: left; cursor: default; font: inherit; color: inherit; } button.ini-stat { cursor: pointer; }
 .ini-stat b { font-size: 1.25rem; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; white-space: nowrap; } .chk input { width: 20px; height: 20px; }
+.li-n.lc-concl { grid-template-columns: 1fr 1.2fr auto; } .linha-item > b { font-size: .95rem; }

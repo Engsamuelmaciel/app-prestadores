@@ -1,5 +1,4 @@
-# Fatia 1: só desenvolvimento local. Nenhum recurso foi criado na Cloudflare; os ids abaixo são MARCADORES.
-# Criar Worker, D1 e R2 só depois de o responsável autorizar.
+# Ambiente de TESTE na conta Engsamuelmaciel (sem domínio próprio). Banco e bucket de teste criados em 08/12/2026.
 name = "app-prestadores"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
@@ -14,10 +13,10 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "app-prestadores-db-teste"
-database_id = "TROQUE-PELO-ID-DO-BANCO-DE-TESTE"
+database_id = "07d59021-5f35-49f0-aa92-c8af5077de35"
 migrations_dir = "migrations"
 
-# Fotos (logo, capa, galeria e pedidos). MARCADOR: criar o bucket só depois da autorização do responsável.
+# Fotos (logo, capa, galeria e pedidos).
 [[r2_buckets]]
 binding = "FOTOS"
 bucket_name = "app-prestadores-fotos-teste"

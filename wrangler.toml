@@ -1,0 +1,18 @@
+# Fatia 1: só desenvolvimento local. Nenhum recurso foi criado na Cloudflare; os ids abaixo são MARCADORES.
+# Criar Worker, D1 e R2 só depois de o responsável autorizar.
+name = "app-prestadores"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+keep_vars = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "app-prestadores-db-teste"
+database_id = "TROQUE-PELO-ID-DO-BANCO-DE-TESTE"
+migrations_dir = "migrations"

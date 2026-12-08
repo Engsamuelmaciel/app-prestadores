@@ -1,0 +1,13 @@
+{
+  "name": "app-prestadores",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --no-warnings test/*.test.js",
+    "local": "node test/servidor-local.mjs",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": { "wrangler": "4.149.0" },
+  "engines": { "node": ">=22.5" }
+}

@@ -20,6 +20,7 @@ for (const l of readFileSync(join(PUBLIC, "_headers"), "utf8").split("\n")) {
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 function estatico(caminho) {
   let f = join(PUBLIC, decodeURIComponent(caminho));
+  if (existsSync(f) && statSync(f).isDirectory() && existsSync(join(f, "index.html"))) f = join(f, "index.html");
   if (!f.startsWith(PUBLIC) || !existsSync(f) || statSync(f).isDirectory()) f = join(PUBLIC, "index.html");
   return new Response(readFileSync(f), { headers: { "Content-Type": TIPOS[extname(f)] || "application/octet-stream", ...cab } });
 }

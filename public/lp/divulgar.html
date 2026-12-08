@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Divulgar — App do Prestador</title>
+<meta name="theme-color" content="#0b0c0e">
+<link rel="stylesheet" href="lp.css">
+</head>
+<body>
+<header class="topo"><div class="wrap"><a class="logo disp ouro" href="./">App do Prestador</a><nav><a class="entrar" href="./">Voltar à página</a></nav></div></header>
+<main class="sec"><div class="wrap">
+  <span class="kicker">Kit de divulgação</span>
+  <h1 class="disp">Espalhe o <span class="ouro">app</span></h1>
+  <p class="lead">Crie links rastreáveis, copie textos prontos e compartilhe no WhatsApp ou no Instagram.</p>
+
+  <div class="painel">
+    <h3>1. Link rastreável</h3><p class="dica">Cada campanha ganha um nome; assim você descobre qual divulgação trouxe gente.</p>
+    <div class="linha2">
+      <div><label for="u-origem">Onde vai divulgar</label>
+        <select id="u-origem"><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="facebook">Facebook</option><option value="indicacao">Indicação</option><option value="cartao">Cartão / panfleto</option></select></div>
+      <div><label for="u-campanha">Nome da campanha</label><input id="u-campanha" value="lancamento" maxlength="40" autocomplete="off"></div>
+    </div>
+    <label>Seu link</label><div class="saida" id="u-saida" aria-live="polite"></div>
+    <div class="acoes" id="u-acoes"><button class="btn btn-ouro" id="u-copiar" type="button">Copiar link</button><button class="btn btn-linha" id="u-compartilhar" type="button" hidden>Compartilhar…</button></div>
+  </div>
+
+  <div class="painel">
+    <h3>2. Texto pronto</h3><p class="dica">Edite se quiser. O link acima entra sozinho.</p>
+    <label for="t-modelo">Modelo</label>
+    <select id="t-modelo"><option value="zap">Mensagem de WhatsApp</option><option value="status">Status / Stories</option><option value="bio">Bio do Instagram</option></select>
+    <label for="t-texto">Texto</label><textarea id="t-texto"></textarea>
+    <div class="acoes"><button class="btn btn-ouro" id="t-copiar" type="button">Copiar texto</button><a class="btn btn-linha" id="t-zap" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a></div>
+    <p class="aviso">O WhatsApp abre com o texto pronto; você escolhe quem recebe. Nada é enviado automaticamente.</p>
+  </div>
+</div></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="lp.js"></script>
+</body>
+</html>

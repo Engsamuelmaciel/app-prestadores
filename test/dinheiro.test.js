@@ -71,3 +71,9 @@ test("horaDeTrabalho: 5 dias x 8 h x 70% = 121 h; (5000+800)/121", () => {
   const r = horaDeTrabalho({ liquido: 500000, custosFixos: 80000, dias: 5, horasDia: 8, aproveitamentoPct: 70 });
   assert.equal(r.horasMes, 121); assert.equal(r.necessario, 580000); assert.equal(r.valorHoraC, Math.round(580000 / 121));
 });
+
+import { horaDoServico } from "../public/dinheiro.js";
+test("horaDoServico: R$100 em 2 h com R$20 de custo => bruta 50, líquida 40", () => {
+  const r = horaDoServico({ valor: 10000, custos: 2000, minutos: 120, impostoBp: 0 });
+  assert.equal(r.brutaC, 5000); assert.equal(r.liquidaC, 4000);
+});

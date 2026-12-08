@@ -75,3 +75,9 @@ export function horaDeTrabalho({ liquido, custosFixos = 0, dias, horasDia, aprov
   const necessario = liquido + custosFixos;
   return { horasMes, necessario, valorHoraC: horasMes > 0 ? valorHora(necessario, horasMes) : 0 };
 }
+
+// quanto uma hora rendeu num serviço: bruta (valor ÷ horas) e líquida (depois de imposto e custos)
+export function horaDoServico({ valor, custos = 0, minutos, impostoBp = 0 }) {
+  const imposto = Math.round(valor * impostoBp / 10000), liquido = valor - imposto - custos;
+  return { imposto, liquido, brutaC: minutos > 0 ? Math.round(valor * 60 / minutos) : 0, liquidaC: minutos > 0 ? Math.round(liquido * 60 / minutos) : 0 };
+}

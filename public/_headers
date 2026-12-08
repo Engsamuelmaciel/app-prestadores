@@ -39,3 +39,7 @@
   Cache-Control: no-cache
 /orcamentos.js
   Cache-Control: no-cache
+/financeiro.js
+  Cache-Control: no-cache
+/financeiro-modelo.js
+  Cache-Control: no-cache

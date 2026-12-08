@@ -1,4 +1,5 @@
 import { rotasVitrine, dadosPublicos, paginaPublica } from "./vitrine.js";
+import { rotasFinanceiro } from "./financeiro.js";
 import { rotasOrcamentos, orcamentoPublico, responderPublico } from "./orcamentos.js";
 import { rotasImagens, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais } from "./util.js";
@@ -253,6 +254,7 @@ export default {
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
       if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
       if (p.startsWith("/api/orcamentos")) return await rotasOrcamentos(req, db, s, p, url);
+      if (/^\/api\/(lancamentos|contas|financeiro)(\/|$)/.test(p)) return await rotasFinanceiro(req, db, s, p, url);
       if (p === "/api/imagens" || p.startsWith("/api/pedidos")) return await rotasImagens(req, env, s, p, url);
       if (p === "/api/categorias") return await categorias(req, db, s);
       throw new HttpError("Não encontrado.", 404);

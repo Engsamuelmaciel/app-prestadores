@@ -111,6 +111,7 @@ async function detalhe(cx, id, recarregar) {
   if (st === "enviado") botoes.push(acao("Gerar novo link e reenviar", enviarLink, "btn bloco"),
     acao("Cliente aprovou (por fora)", async () => { await api(`/orcamentos/${id}/resposta`, "POST", { status: "aprovado" }); await fim("Marcado como aprovado."); }),
     acao("Cliente recusou (por fora)", async () => { await api(`/orcamentos/${id}/resposta`, "POST", { status: "recusado" }); await fim("Marcado como recusado."); }));
+  if (st === "aprovado") botoes.unshift(o.cobrancas ? acao("Ver cobranças", async () => { d.close(); cx.verCobrancas(); }, "btn bloco") : acao("Cobrar este orçamento", async () => { d.close(); cx.cobrar(o, () => cx.verCobrancas()); }, "btn bloco"));
   if (st !== "rascunho") botoes.push(acao("Criar nova versão", async () => { const r = await api(`/orcamentos/${id}/versao`, "POST", {}); d.close(); await recarregar?.(); detalhe(cx, r.id, recarregar); }));
   const lucro = o.custo_centavos ? lucroDoPreco(o.total_centavos, o.custo_centavos, o.imposto_bp) : null;
   corpo.replaceChildren(

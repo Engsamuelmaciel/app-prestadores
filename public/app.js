@@ -148,15 +148,15 @@ function telaPrimeiraVez() {
 }
 
 // ---------- casca ----------
-const ABAS = [["inicio", "Início", "home"], ["orcamentos", "Orçamentos", "doc"], ["clientes", "Clientes", "users"], ["pagina", "Página", "globe"], ["mais", "Mais", "sliders"]];
-const PAI = { calculadora: "orcamentos", servicos: "mais", ajustes: "mais" };
+const ABAS = [["inicio", "Início", "home"], ["orcamentos", "Orçamentos", "doc"], ["financeiro", "Financeiro", "coin"], ["clientes", "Clientes", "users"], ["mais", "Mais", "sliders"]];
+const PAI = { calculadora: "orcamentos", servicos: "mais", ajustes: "mais", pagina: "mais" };
 function casca(titulo, conteudo, fab, larga, voltar) {
   raiz.replaceChildren(...[
     h("header", { class: "topo" }, voltar ? h("button", { class: "btn sec mini", type: "button", "aria-label": "Voltar", onclick: () => { estado.aba = voltar; desenhar(); window.scrollTo(0, 0); } }, ic("voltar")) : h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
     h("main", { id: "principal", class: larga ? "larga" : null }, conteudo),
     fab ? h("button", { class: "btn fab", type: "button", onclick: fab[1] }, ic("plus"), fab[0]) : null,
     h("nav", { class: "nav", "aria-label": "Menu principal" }, ABAS.map(([id, nome, icone]) =>
-      h("button", { type: "button", "data-aba": id, "aria-current": (PAI[estado.aba] || estado.aba) === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome, id === "pagina" && estado.eu.pedidos_novos ? h("span", { class: "selo-n", text: String(estado.eu.pedidos_novos) }) : null)))
+      h("button", { type: "button", "data-aba": id, "aria-current": (PAI[estado.aba] || estado.aba) === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome, id === "mais" && estado.eu.pedidos_novos ? h("span", { class: "selo-n", text: String(estado.eu.pedidos_novos) }) : null)))
   ].filter(Boolean));
 }
 const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }), h("div", { class: "esq" })];
@@ -164,7 +164,7 @@ const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }),
 function desenhar() {
   if (!estado.eu) return telaAuth();
   if (!estado.eu.parametros.configurado) return telaPrimeiraVez();
-  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
+  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
 }
 
 function telaInicio() {
@@ -181,8 +181,20 @@ function telaInicio() {
     h("section", { class: "card" }, h("strong", { text: "Primeiros passos" }),
       h("ul", { class: "passos" }, passos.map(([t, feito]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), h("span", { text: t }))))),
     estado.eu.pedidos_novos ? h("button", { class: "card item", type: "button", onclick: () => { estado.abaPagina = "pedidos"; estado.aba = "pagina"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: estado.eu.pedidos_novos }), h("div", { class: "rotulo-peq", text: estado.eu.pedidos_novos === 1 ? "pedido de orçamento novo" : "pedidos de orçamento novos" }))) : null,
+    h("div", { id: "ini-fin" }),
     h("p", { class: "selo aviso", text: dias ? `Teste grátis: ${dias} ${dias === 1 ? "dia restante" : "dias restantes"}` : "Seu teste grátis terminou" })
   ]);
+  cartaoFinanceiroInicio();
+}
+
+async function cartaoFinanceiroInicio() {
+  try {
+    const p = await api("/financeiro/painel"), alvo = document.getElementById("ini-fin"); if (!alvo || estado.aba !== "inicio") return;
+    const atr = p.receber.qtd_atrasada + p.pagar.qtd_atrasada;
+    alvo.replaceChildren(h("button", { class: "card item", type: "button", onclick: () => { estado.aba = "financeiro"; desenhar(); } }, ic("coin"),
+      h("div", { class: "corpo" }, h("b", { text: "Saldo em caixa: " + formatarReais(p.saldo_centavos) }),
+        h("div", { class: "sub", text: atr ? `${atr} conta${atr > 1 ? "s" : ""} atrasada${atr > 1 ? "s" : ""}` : `Este mês: entrou ${formatarReais(p.entradas_centavos)}, saiu ${formatarReais(p.saidas_centavos)}` }))));
+  } catch {}
 }
 
 // ---------- clientes ----------
@@ -291,17 +303,17 @@ async function enviarImagem(blob) {
 }
 // ---------- página pública (editor carregado só aqui) ----------
 async function telaPagina() {
-  casca("Minha página", esqueleto(), null, true);
+  casca("Minha página", esqueleto(), null, true, "mais");
   try {
     const { montarPagina } = await import("/editor.js");
     const no = await montarPagina({ h, ic, api, aviso, folha, negocio: estado.eu.negocio, catalogo: () => estado.catalogo || [], formatarReais,
       enviarImagem, pedidosNovos: estado.eu.pedidos_novos || 0, abaInicial: estado.abaPagina,
-      setPedidosNovos: n => { estado.eu.pedidos_novos = n; document.querySelector(".nav .selo-n")?.remove(); if (n) document.querySelector('.nav button[data-aba="pagina"]')?.append(h("span", { class: "selo-n", text: String(n) })); },
+      setPedidosNovos: n => { estado.eu.pedidos_novos = n; document.querySelector(".nav .selo-n")?.remove(); if (n) document.querySelector('.nav button[data-aba="mais"]')?.append(h("span", { class: "selo-n", text: String(n) })); },
       recarregarClientes: () => carregarClientes(),
       criarOrcamento: async pedidoId => { const r = await api("/orcamentos", "POST", { pedido_id: pedidoId }); estado.aba = "orcamentos"; desenhar(); const m = await carregarOrc(); m.abrirDetalhe(ctxOrc(), r.id); } });
     estado.abaPagina = null;
-    if (estado.aba === "pagina") casca("Minha página", no, null, true);
-  } catch (e) { if (estado.aba === "pagina") casca("Minha página", h("div", { class: "erro", text: e.message }), null, true); }
+    if (estado.aba === "pagina") casca("Minha página", no, null, true, "mais");
+  } catch (e) { if (estado.aba === "pagina") casca("Minha página", h("div", { class: "erro", text: e.message }), null, true, "mais"); }
 }
 
 // ---------- orçamentos e calculadora (módulo carregado só aqui) ----------
@@ -309,8 +321,11 @@ let modOrc;
 const carregarOrc = () => (modOrc ||= import("/orcamentos.js"));
 function ctxOrc() {
   const cx = { h, ic, api, aviso, folha, campo, val, enviar, eu: estado.eu, estado, recarregarAba: () => desenhar(), irPara: a => { estado.aba = a; desenhar(); window.scrollTo(0, 0); } };
+  cx.fin = { recarregar: () => desenhar() };
   cx.abrirForm = (base, rec) => carregarOrc().then(m => m.formOrcamento(cx, base, rec));
   cx.novoOrcamento = base => cx.abrirForm(base);
+  cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
+  cx.verCobrancas = () => { estado.fin = { ...(estado.fin || {}), sub: "contas", tipoConta: "receber", sit: "aberta" }; cx.irPara("financeiro"); };
   cx.depoisDeSalvar = id => { if (estado.aba === "calculadora") { estado.aba = "orcamentos"; desenhar(); } };
   return cx;
 }
@@ -323,6 +338,14 @@ async function telaOrcamentos() {
     cx.abrirDetalhe = m.abrirDetalhe;
   } catch (e) { if (estado.aba === "orcamentos") casca("Orçamentos", h("div", { class: "erro", text: e.message })); }
 }
+let modFin;
+const carregarFin = () => (modFin ||= import("/financeiro.js"));
+async function telaFinanceiro() {
+  const novo = () => carregarFin().then(m => m.acoesNovo(ctxOrc()));
+  casca("Financeiro", esqueleto(), ["Novo", novo]);
+  try { const m = await carregarFin(), no = await m.montarFinanceiro(ctxOrc()); if (estado.aba === "financeiro") casca("Financeiro", no, ["Novo", novo]); }
+  catch (e) { if (estado.aba === "financeiro") casca("Financeiro", h("div", { class: "erro", text: e.message })); }
+}
 async function telaCalculadora() {
   casca("Calculadora de preço", esqueleto(), null, false, "orcamentos");
   try { const m = await carregarOrc(); if (estado.aba === "calculadora") casca("Calculadora de preço", m.montarCalculadora(ctxOrc()), null, false, "orcamentos"); }
@@ -330,7 +353,7 @@ async function telaCalculadora() {
 }
 function telaMais() {
   const linha = (icone, t, sub, aba) => h("button", { class: "card item", type: "button", onclick: () => { estado.aba = aba; desenhar(); window.scrollTo(0, 0); } }, ic(icone), h("div", { class: "corpo" }, h("b", { text: t }), h("div", { class: "sub", text: sub })));
-  casca("Mais", [linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("work", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
+  casca("Mais", [linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("work", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
 }
 
 // ---------- ajustes ----------

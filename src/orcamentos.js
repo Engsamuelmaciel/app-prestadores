@@ -87,7 +87,10 @@ export async function rotasOrcamentos(req, db, s, p, url) {
   const [, id, acao] = m;
   const o = await db.prepare("SELECT * FROM orcamentos WHERE id=? AND negocio_id=?").bind(id, neg).first();
   if (!o) throw new HttpError("Orçamento não encontrado.", 404);
-  if (!acao && req.method === "GET") return json({ ...publico(o), itens: await itensDe(db, id), subtotal_centavos: o.total_centavos + o.desconto_centavos });
+  if (!acao && req.method === "GET") {
+    const cb = await db.prepare("SELECT COUNT(*) n FROM contas WHERE negocio_id=? AND orcamento_id=? AND status<>'cancelada'").bind(neg, id).first();
+    return json({ ...publico(o), itens: await itensDe(db, id), subtotal_centavos: o.total_centavos + o.desconto_centavos, cobrancas: cb.n });
+  }
   if (!acao && req.method === "PUT") {
     if (o.status !== "rascunho") throw new HttpError("Este orçamento já foi enviado. Crie uma nova versão para alterar.", 409);
     const d = await dadosOrc(db, neg, await lerJson(req, 20000));

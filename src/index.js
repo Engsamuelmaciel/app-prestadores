@@ -3,6 +3,7 @@ import { rotasServicos } from "./servicos.js";
 import { rotaInicio } from "./inicio.js";
 import { rotasAgenda } from "./agenda.js";
 import { rotasFinanceiro } from "./financeiro.js";
+import { rotasRecebimento, lerRecebimento } from "./recebimento.js";
 import { rotasOrcamentos, orcamentoPublico, responderPublico } from "./orcamentos.js";
 import { rotasImagens, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais, hojeBR } from "./util.js";
@@ -121,7 +122,8 @@ async function eu(db, s) {
   const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado, formas_pagamento, parcelas_max, contador_nome, contador_email, contador_whatsapp FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
   const ped = await db.prepare("SELECT COUNT(*) n FROM pedidos_orcamento WHERE negocio_id=? AND status='novo'").bind(s.negocio_id).first();
   const v = await db.prepare("SELECT publicado FROM vitrines WHERE negocio_id=?").bind(s.negocio_id).first();
-  return json({ email: s.email, negocio: { ...n, pagina_publicada: !!v?.publicado }, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
+  const { negocio_id: _n, atualizado_em: _a, ...rec } = await lerRecebimento(db, s.negocio_id);
+  return json({ email: s.email, recebimento: rec, negocio: { ...n, pagina_publicada: !!v?.publicado }, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
 }
 
 const FORMAS_ACEITAS = ["pix", "dinheiro", "cartao", "transferencia", "boleto"];
@@ -289,6 +291,7 @@ export default {
       if (p === "/api/servicos" || p.startsWith("/api/servicos/")) return await rotasServicos(req, db, s, p, url);
       if (p === "/api/inicio" && req.method === "GET") return await rotaInicio(db, s);
       if (p === "/api/agenda" || p.startsWith("/api/agenda/")) return await rotasAgenda(req, db, s, p, url);
+      if (p === "/api/recebimento" || p === "/api/mei") return await rotasRecebimento(req, db, s, p);
       if (/^\/api\/(lancamentos|contas|financeiro)(\/|$)/.test(p)) return await rotasFinanceiro(req, db, s, p, url);
       if (p === "/api/imagens" || p.startsWith("/api/pedidos")) return await rotasImagens(req, env, s, p, url);
       if (p === "/api/categorias") return await categorias(req, db, s);

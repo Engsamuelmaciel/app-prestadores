@@ -1,6 +1,7 @@
 // Financeiro: resumo, caixa, contas a pagar/receber e relatório. Carregado só quando a pessoa abre a aba.
 import { paraCentavos, formatarReais, reaisParaCampo } from "/dinheiro.js";
 import { CATEGORIAS, FORMAS, dividirParcelas, somarMeses } from "/financeiro-modelo.js";
+import { pixPayload } from "/pix.js";
 
 const hojeBr = (d = 0) => new Date(Date.now() - 3 * 3600e3 + d * 86400e3).toISOString().slice(0, 10);
 const dBr = iso => iso.split("-").reverse().join("/");
@@ -56,8 +57,10 @@ async function resumo(cx, f, corpo) {
     svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "grafico", role: "img", "aria-label": resumoTxt }, svg("line", { class: "base", x1: 0, x2: W, y1: 100, y2: 100 }), ...barras),
     h("div", { class: "legenda" }, h("span", { class: "lg lg-e" }, "Entrou"), h("span", { class: "lg lg-s" }, "Saiu")));
   const topCat = p.categorias.saida.slice(0, 4);
+  const mei = cx.eu.recebimento?.mei_ativo ? await import("/recebimento.js").then(m => m.blocoMei(cx)).catch(() => null) : null;
   corpo.replaceChildren(...[
     h("section", { class: "card hero" }, h("small", { text: "SALDO EM CAIXA" }), h("strong", { text: formatarReais(p.saldo_centavos) }), h("span", { text: "Tudo o que já entrou menos tudo o que já saiu." })),
+    mei,
     seletor,
     h("div", { class: "grade3" }, cartao("Entrou", p.entradas_centavos, "pos"), cartao("Saiu", p.saidas_centavos, "neg"), cartao("Sobrou", p.resultado_centavos, p.resultado_centavos < 0 ? "neg" : "pos")),
     pend("A receber", p.receber, () => irContas("receber", p.receber.qtd_atrasada ? "atrasada" : "aberta")),
@@ -125,7 +128,7 @@ async function contas(cx, f, corpo) {
     return d < 0 ? [`venceu há ${-d} dia${d === -1 ? "" : "s"}`, "atrasada"] : d === 0 ? ["vence hoje", "hoje"] : d === 1 ? ["vence amanhã", "hoje"] : [`vence em ${d} dias`, ""]; };
   const linha = c => {
     const [qt, cls] = quando(c), aberta = c.status === "aberta", feito = !aberta;
-    const nome = (c.cliente_nome || "").split(" ")[0], texto = `Olá${nome ? ", " + nome : ""}! Passando para lembrar do pagamento de "${c.descricao}": ${formatarReais(c.valor_centavos)}, com vencimento em ${dBr(c.vencimento)}. Qualquer dúvida é só chamar!`;
+    const nome = (c.cliente_nome || "").split(" ")[0], texto = `Olá${nome ? ", " + nome : ""}! Passando para lembrar do pagamento de "${c.descricao}": ${formatarReais(c.valor_centavos)}, com vencimento em ${dBr(c.vencimento)}. Qualquer dúvida é só chamar!${pixMsg(cx, c.valor_centavos)}`;
     return h("div", { class: "card ct-linha" },
       h("button", { class: "ct-item", type: "button", onclick: () => detalheConta(cx, c) },
         h("span", { class: "ct-ico " + (feito ? "feito" : cls === "atrasada" || !rec ? "out" : "in") }, ic(feito ? "okc" : cls === "atrasada" ? "alert" : rec ? "down" : "up")),
@@ -139,6 +142,7 @@ async function contas(cx, f, corpo) {
     lista.replaceChildren(...grupo("Atrasadas", at), ...grupo("Nos próximos 7 dias", sem), ...grupo("Mais para frente", dep));
   } else lista.replaceChildren(h("div", { class: "ct-lista" }, r.map(linha)));
 }
+const pixMsg = (cx, valor) => { const e = cx.eu.recebimento; return e?.pix_chave ? `\n\nPix (copia e cola), ${formatarReais(valor)}:\n${pixPayload({ chave: e.pix_chave, nome: e.pix_nome, cidade: e.pix_cidade, valorCentavos: valor })}` : ""; };
 function detalheConta(cx, c) {
   const { h, api, aviso, folha, campo, val, enviar, ic, eu } = cx;
   const erro = erroBox(h), corpo = h("div", { class: "form" }), rec = c.tipo === "receber";
@@ -156,7 +160,7 @@ function detalheConta(cx, c) {
     const ok = h("button", { class: "btn bloco", type: "button", text: rec ? "Marcar como recebida" : "Marcar como paga" });
     ok.addEventListener("click", () => enviar(ok, erro, async () => { await api(`/contas/${c.id}/baixar`, "POST", { data: val("b-data"), forma: val("b-forma") }); fim(rec ? "Recebimento registrado no caixa." : "Pagamento registrado no caixa."); }));
     corpo.append(ok);
-    if (rec) corpo.append(wa(`Olá${nome ? ", " + nome : ""}! Passando para lembrar do pagamento de "${c.descricao}"${c.parcela_total > 1 ? ` (parcela ${c.parcela_n}/${c.parcela_total})` : ""}: ${formatarReais(c.valor_centavos)}, com vencimento em ${dBr(c.vencimento)}. Qualquer dúvida é só me chamar!`, c.situacao === "atrasada" ? "Cobrar pelo WhatsApp" : "Lembrar pelo WhatsApp"));
+    if (rec) corpo.append(wa(`Olá${nome ? ", " + nome : ""}! Passando para lembrar do pagamento de "${c.descricao}"${c.parcela_total > 1 ? ` (parcela ${c.parcela_n}/${c.parcela_total})` : ""}: ${formatarReais(c.valor_centavos)}, com vencimento em ${dBr(c.vencimento)}. Qualquer dúvida é só me chamar!${pixMsg(cx, c.valor_centavos)}`, c.situacao === "atrasada" ? "Cobrar pelo WhatsApp" : "Lembrar pelo WhatsApp"));
     corpo.append(campo("Cancelar esta conta (motivo)", "x-mot", { maxlength: 200 }));
     const x = h("button", { class: "btn perigo bloco", type: "button", text: "Cancelar conta" });
     x.addEventListener("click", () => enviar(x, erro, async () => { await api(`/contas/${c.id}/cancelar`, "POST", { motivo: val("x-mot") }); fim("Conta cancelada."); }));

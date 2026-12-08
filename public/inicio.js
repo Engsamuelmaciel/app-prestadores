@@ -62,6 +62,8 @@ export function montarInicio(cx, d) {
     !ag.length ? h("button", { class: "btn sec bloco", type: "button", onclick: () => cx.marcar(d.hoje) }, ic("plus"), "Marcar serviço") : null);
 
   // --- números rápidos ---
+  const meiSlot = h("div");
+  if (eu.recebimento?.mei_ativo) import("/recebimento.js").then(m => m.blocoMei(cx)).then(e => e && meiSlot.append(e)).catch(() => {});
   const rapidos = h("div", { class: "grade2" },
     h("button", { class: "card mini-card ini-stat", type: "button", onclick: irContas("receber", "aberta") }, h("span", { class: "rotulo-peq", text: "A receber em 7 dias" }), h("b", { text: formatarReais(f.a_receber_7_dias.total) }), h("small", { class: "muted", text: plural(f.a_receber_7_dias.qtd, "conta", "contas") })),
     h("button", { class: "card mini-card ini-stat", type: "button", "aria-label": "Recalcular o valor da minha hora", onclick: () => cx.descobrirHora() }, h("span", { class: "rotulo-peq", text: "Sua hora vale" }), h("b", { text: formatarReais(valorHora(p.ganho_mensal_centavos, p.horas_mes)) }), h("small", { class: "muted", text: `margem ${formatarPct(p.margem_bp)}` })));
@@ -74,6 +76,6 @@ export function montarInicio(cx, d) {
     h("ul", { class: "passos" }, passos.map(([t, feito, fn]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), fn && !feito ? h("button", { class: "linkbtn", type: "button", onclick: fn }, t) : h("span", { text: t }))))) : null;
   const dias = Math.max(0, Math.ceil((new Date(eu.negocio.fim_teste) - Date.now()) / 86400000));
   return [h("div", { class: "ini-saud" }, h("h2", { text: saud }), h("p", { class: "muted", text: dataTxt[0].toUpperCase() + dataTxt.slice(1) })),
-    hero, atalhos, atend, atencao, agenda, rapidos, primeiros,
+    hero, atalhos, atend, atencao, agenda, rapidos, meiSlot, primeiros,
     h("p", { class: "selo aviso", text: dias ? `Teste grátis: ${dias} ${dias === 1 ? "dia restante" : "dias restantes"}` : "Seu teste grátis terminou" })].filter(Boolean);
 }

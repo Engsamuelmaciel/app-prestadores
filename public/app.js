@@ -151,7 +151,7 @@ function telaPrimeiraVez() {
 
 // ---------- casca ----------
 const ABAS = [["inicio", "Início", "home"], ["agenda", "Agenda", "cal"], ["orcamentos", "Orçamentos", "doc"], ["financeiro", "Financeiro", "coin"], ["mais", "Mais", "sliders"]];
-const PAI = { calculadora: "orcamentos", trabalhos: "mais", lucro: "mais", servicos: "mais", ajustes: "mais", pagina: "mais", clientes: "mais" };
+const PAI = { recebimento: "mais", calculadora: "orcamentos", trabalhos: "mais", lucro: "mais", servicos: "mais", ajustes: "mais", pagina: "mais", clientes: "mais" };
 function casca(titulo, conteudo, fab, larga, voltar) {
   raiz.replaceChildren(...[
     h("header", { class: "topo" }, voltar ? h("button", { class: "btn sec mini", type: "button", "aria-label": "Voltar", onclick: () => { estado.aba = voltar; desenhar(); window.scrollTo(0, 0); } }, ic("voltar")) : h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
@@ -166,7 +166,7 @@ const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }),
 function desenhar() {
   if (!estado.eu) return telaAuth();
   if (!estado.eu.parametros.configurado) return telaPrimeiraVez();
-  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, agenda: telaAgenda, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, trabalhos: telaTrabalhos, lucro: telaLucro, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
+  ({ recebimento: telaRecebimento, inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, agenda: telaAgenda, financeiro: telaFinanceiro, clientes: telaClientes, servicos: telaServicos, trabalhos: telaTrabalhos, lucro: telaLucro, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
 }
 
 let modIni;
@@ -311,6 +311,7 @@ function ctxOrc() {
   cx.custoNoServico = (id, pre) => carregarSrv().then(m => m.custoNoServico(cx, id, pre));
   cx.descobrirHora = depois => import("/hora.js").then(m => m.descobrirHora(cx, depois || (async r => { await carregar(); aviso(`Sua hora agora vale ${formatarReais(r.valorHoraC)}.`); })));
   cx.horaDoServico = (pre, depois) => import("/hora.js").then(m => m.horaDoServicoForm(cx, pre, depois || (async r => { await carregar(); aviso(`Sua hora agora vale ${formatarReais(r.valorHoraC)}.`); })));
+  cx.textoPix = v => estado.eu.recebimento?.pix_chave ? import("/recebimento.js").then(m => m.textoPix(cx, v)) : Promise.resolve("");
   cx.falar = () => import("/voz.js").then(m => m.lancarFalando(cx));
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
@@ -371,7 +372,7 @@ async function telaCalculadora() {
 }
 function telaMais() {
   const linha = (icone, t, sub, aba) => h("button", { class: "card item", type: "button", onclick: () => { estado.aba = aba; desenhar(); window.scrollTo(0, 0); } }, ic(icone), h("div", { class: "corpo" }, h("b", { text: t }), h("div", { class: "sub", text: sub })));
-  casca("Mais", [linha("users", "Clientes", "Quem você atende", "clientes"), linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("work", "Meus serviços", "Custos, lucro previsto e real", "trabalhos"), linha("coin", "Lucro", "Quanto sobrou de verdade", "lucro"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("doc", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
+  casca("Mais", [linha("users", "Clientes", "Quem você atende", "clientes"), linha("globe", "Minha página", estado.eu.pedidos_novos ? `${estado.eu.pedidos_novos} pedido(s) novo(s)` : "Seu site de serviços e pedidos de orçamento", "pagina"), linha("work", "Meus serviços", "Custos, lucro previsto e real", "trabalhos"), linha("bank", "Como receber", "Pix, conta bancária, MEI e avaliação", "recebimento"), linha("coin", "Lucro", "Quanto sobrou de verdade", "lucro"), linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("doc", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
 }
 
 // ---------- ajustes ----------
@@ -386,6 +387,10 @@ function formPagamento() {
     await api("/parametros/pagamento", "PUT", { formas: [...sel], parcelas_max: Number(par.value) }); await carregar(); aviso("Formas de pagamento salvas."); }) });
   return h("section", { class: "card form" }, h("h2", { text: "Como você recebe" }), h("p", { class: "muted", text: "Marque o que você aceita. Isso aparece pronto na hora de montar o orçamento." }), chips,
     h("div", { class: "campo" }, h("label", { for: "pg-par", text: "Parcelamento no cartão" }), par), erro, ok);
+}
+async function telaRecebimento() {
+  try { estado.eu.recebimento = await api("/recebimento"); const m = await import("/recebimento.js"); if (estado.aba === "recebimento") casca("Como receber", m.montarRecebimento(ctxOrc()), null, false, "mais"); }
+  catch (e) { if (estado.aba === "recebimento") casca("Como receber", h("div", { class: "erro", text: e.message }), null, false, "mais"); }
 }
 function telaAjustes() {
   casca("Ajustes", [

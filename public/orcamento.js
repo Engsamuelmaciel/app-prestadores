@@ -1,5 +1,6 @@
 // Página do cliente: só mostra o orçamento do link e deixa aprovar/recusar. Tudo vira texto (textContent), nunca HTML.
 import { formatarReais } from "/dinheiro.js";
+import { pixPayload } from "/pix.js";
 const raiz = document.getElementById("oc");
 const token = (location.pathname.match(/^\/o\/([a-f0-9]{64})$/) || [])[1];
 function h(tag, props = {}, ...filhos) {
@@ -20,6 +21,23 @@ async function chamar(caminho, corpo) {
   return d;
 }
 
+const TIPO_CONTA = { corrente: "corrente", poupanca: "poupança", pagamento: "de pagamento" };
+async function copiar(texto, botao, rot) { try { await navigator.clipboard.writeText(texto); botao.textContent = "Copiado!"; } catch { botao.textContent = "Selecione e copie acima"; } setTimeout(() => { botao.textContent = rot; }, 2500); }
+function comoPagar(o) {
+  const p = o.pagamento; if (!p) return null;
+  const linhas = [];
+  if (p.pix_chave) {
+    const cod = pixPayload({ chave: p.pix_chave, nome: p.pix_nome, cidade: p.pix_cidade, valorCentavos: o.total_centavos });
+    const b = h("button", { class: "oc-btn p", type: "button", text: "Copiar Pix copia e cola" }); b.addEventListener("click", () => copiar(cod, b, "Copiar Pix copia e cola"));
+    const b2 = h("button", { class: "oc-btn", type: "button", text: "Copiar só a chave" }); b2.addEventListener("click", () => copiar(p.pix_chave, b2, "Copiar só a chave"));
+    linhas.push(h("div", { class: "oc-pg" }, h("b", { text: "Pix" }), h("p", { class: "oc-txt", text: `Chave (${{ cpf: "CPF", cnpj: "CNPJ", telefone: "celular", email: "e-mail", aleatoria: "aleatória" }[p.pix_tipo] || "Pix"}): ${p.pix_chave}` }),
+      h("p", { class: "oc-meta", text: `Valor: ${formatarReais(o.total_centavos)} · Recebedor: ${p.pix_nome}` }), h("code", { class: "oc-code", text: cod }), b, b2));
+  }
+  if (p.conta) linhas.push(h("div", { class: "oc-pg" }, h("b", { text: "Transferência" }), h("p", { class: "oc-txt", text: [p.banco, p.agencia && "Agência " + p.agencia, "Conta " + (TIPO_CONTA[p.conta_tipo] ? TIPO_CONTA[p.conta_tipo] + " " : "") + p.conta, p.titular && "Titular: " + p.titular, p.documento && "CPF/CNPJ: " + p.documento].filter(Boolean).join(" · ") })));
+  if (p.link_pagamento) linhas.push(h("div", { class: "oc-pg" }, h("b", { text: "Cartão ou boleto" }), h("a", { class: "oc-btn", href: p.link_pagamento, target: "_blank", rel: "noopener noreferrer", text: "Abrir link de pagamento" })));
+  if (p.instrucoes) linhas.push(h("p", { class: "oc-txt", text: p.instrucoes }));
+  return h("section", { class: "oc-card oc-pagar" }, h("div", { class: "oc-sub", text: "Como pagar" }), ...linhas);
+}
 function desenhar(o) {
   document.title = `Orçamento ${o.codigo} · ${o.negocio.nome}`;
   const erro = h("div", { class: "oc-erro", role: "alert", hidden: true });
@@ -44,6 +62,7 @@ function desenhar(o) {
       h("div", { class: "oc-total" }, h("span", { text: "Total" }), h("span", { text: formatarReais(o.total_centavos) }))),
     o.observacoes ? h("section", { class: "oc-card" }, h("div", { class: "oc-sub", text: "Observações" }), h("p", { class: "oc-txt", text: o.observacoes })) : null,
     o.condicoes ? h("section", { class: "oc-card" }, h("div", { class: "oc-sub", text: "Condições" }), h("p", { class: "oc-txt", text: o.condicoes })) : null,
+    comoPagar(o),
     h("div", { class: "oc-acoes" }, o.status === "enviado" ? [aprovar, recusar] : h("p", { class: "oc-card", text: msg }), wa, erro,
       h("button", { class: "oc-btn nao-imp", type: "button", text: "Imprimir / salvar PDF", onclick: () => window.print() })),
     h("p", { class: "oc-rodape" }, "Gerado pelo App do Prestador")].filter(Boolean));

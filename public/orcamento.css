@@ -36,3 +36,8 @@ button { font: inherit; }
 .oc-erro { color: var(--no); background: var(--no-soft); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
 .oc-rodape { text-align: center; color: var(--muted); font-size: .8rem; }
 @media print { body { background: #fff; color: #000; } .oc-acoes, .oc-rodape .nao-imp { display: none; } .oc-card { border-color: #bbb; } }
+
+.oc-pagar .oc-pg { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid #e3e9e7; }
+.oc-pagar .oc-pg:first-of-type { border-top: 0; }
+.oc-code { display: block; word-break: break-all; font-size: .78rem; padding: 10px; background: #eef3f1; border-radius: 10px; }
+@media print { .oc-pagar .oc-btn { display: none; } }

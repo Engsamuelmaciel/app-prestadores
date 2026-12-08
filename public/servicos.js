@@ -213,6 +213,12 @@ export async function detalhe(cx, id, recarregar) {
     corpo.replaceChildren(...[cabeca, tiles, rapidas, gastos, notas, concluirBtn, erro, mais].filter(Boolean));
     return;
   }
+  const pedirAvaliacao = s => {
+    const link = cx.eu.recebimento?.link_avaliacao;
+    const msg = `Olá${s.cliente_nome ? ", " + s.cliente_nome.split(" ")[0] : ""}! Obrigado por contratar ${cx.eu.negocio.nome}. Se gostou do serviço, pode deixar sua avaliação? Leva 1 minuto e me ajuda muito: ${link || ""}`;
+    return link ? h("a", { class: "btn sec bloco", target: "_blank", rel: "noopener noreferrer", href: `https://wa.me/${s.cliente_whatsapp ? "55" + s.cliente_whatsapp : ""}?text=${encodeURIComponent(msg)}` }, ic("star"), "Pedir avaliação ao cliente")
+      : btn("Pedir avaliação ao cliente", async () => { aviso("Cadastre o link de avaliação em Mais › Como receber."); }, "btn sec bloco");
+  };
   {
     // ---- visão do serviço encerrado: resultado em destaque ----
     const conc = s.status === "concluido", lr2 = s.lucro_real, lpv = s.lucro_previsto;
@@ -225,7 +231,7 @@ export async function detalhe(cx, id, recarregar) {
       h("section", { class: "card calc-res at-tiles" }, h("div", { class: "calc-grade" }, res("Combinado", reais(s.valor_combinado_centavos)), res("Custos previstos", reais(s.custos_previstos_centavos))));
     const deixou = conc && s.deixou_de_ganhar?.total ? h("details", { class: "at-mais" }, h("summary", { text: `Quanto deixou de ganhar: ${reais(s.deixou_de_ganhar.total)}` }), blocoDeixou(h, s.deixou_de_ganhar)) : null;
     const gastosF = s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Gastos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null;
-    const rapidasF = conc ? h("div", { class: "form" }, btn("Emitir comprovante", async () => { d.close(); comprovante(cx, s); }, "btn bloco at-gasto"), btn("Quanto rendeu a minha hora?", async () => { d.close(); cx.horaDoServico({ titulo: s.titulo, valor_centavos: s.valor_final_centavos, custos_centavos: s.custos_reais_centavos }, async r => { await recarregar?.(); aviso(`Sua hora agora vale ${reais(r.valorHoraC)}.`); }); }, "btn sec bloco")) : null;
+    const rapidasF = conc ? h("div", { class: "form" }, btn("Emitir comprovante", async () => { d.close(); comprovante(cx, s); }, "btn bloco at-gasto"), btn("Quanto rendeu a minha hora?", async () => { d.close(); cx.horaDoServico({ titulo: s.titulo, valor_centavos: s.valor_final_centavos, custos_centavos: s.custos_reais_centavos }, async r => { await recarregar?.(); aviso(`Sua hora agora vale ${reais(r.valorHoraC)}.`); }); }, "btn sec bloco"), pedirAvaliacao(s)) : null;
     corpo.replaceChildren(...[cab, tl, rapidasF, deixou, gastosF, contas, s.notas.length ? notas : null, erro].filter(Boolean));
     return;
   }

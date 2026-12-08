@@ -1,3 +1,4 @@
+import { recebimentoPublico } from "./recebimento.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, token, sha256, hojeBR, dataIso } from "./util.js";
 import { converterEmCliente } from "./imagens.js";
 
@@ -143,7 +144,7 @@ export async function orcamentoPublico(db, t) {
   const itens = await itensDe(db, o.id);
   return json({ codigo: o.codigo, versao: o.versao, titulo: o.titulo, cliente_nome: o.cliente_nome, itens, desconto_centavos: o.desconto_centavos,
     subtotal_centavos: o.total_centavos + o.desconto_centavos, total_centavos: o.total_centavos, validade: o.validade, observacoes: o.observacoes, condicoes: o.condicoes,
-    status: efetivo(o), respondido_em: o.respondido_em, negocio: { nome: perfil.nome || n.nome, whatsapp: perfil.whatsapp || "", logo: perfil.logo || "" } },
+    status: efetivo(o), respondido_em: o.respondido_em, pagamento: ["enviado", "aprovado"].includes(efetivo(o)) ? await recebimentoPublico(db, o.negocio_id) : null, negocio: { nome: perfil.nome || n.nome, whatsapp: perfil.whatsapp || "", logo: perfil.logo || "" } },
     200, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
 }
 export async function responderPublico(req, env, t, lim) {

@@ -437,3 +437,33 @@ main > * { min-width: 0; }
 .ct-wa .ic { width: 24px; height: 24px; }
 .ct-card details { margin-top: 10px; }
 @media (max-width: 520px) { .ct-tile b { font-size: 1rem; } .ct-tiles { gap: 6px; } }
+
+:root { --ic-bank: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%2022h18'/%3E%3Cpath%20d='M6%2018v-7'/%3E%3Cpath%20d='M10%2018v-7'/%3E%3Cpath%20d='M14%2018v-7'/%3E%3Cpath%20d='M18%2018v-7'/%3E%3Cpath%20d='M12%202%203%207h18z'/%3E%3C/svg%3E"); --ic-star: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m12%202%203.1%206.3%206.9%201-5%204.9%201.2%206.9L12%2017.8%205.8%2021l1.2-6.9-5-4.9%206.9-1z'/%3E%3C/svg%3E"); }
+.ic-bank { --m: var(--ic-bank); } .ic-star { --m: var(--ic-star); }
+.rc-sw { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.rc-sw input { width: 22px; height: 22px; accent-color: #0b5d56; }
+.rc-code { display: block; word-break: break-all; font-size: .8rem; padding: 10px; background: #eef3f1; border-radius: 10px; }
+.mei-card .mei-barra { height: 12px; border-radius: 99px; background: #e3e9e7; overflow: hidden; margin: 6px 0; }
+.mei-nivel { display: block; height: 100%; border-radius: 99px; background: #167a45; }
+.mei-card.atencao .mei-nivel { background: #d98a00; } .mei-card.perigo .mei-nivel { background: #b3261e; }
+.mei-nivel.w0 { width: 0%; }
+.mei-nivel.w5 { width: 5%; }
+.mei-nivel.w10 { width: 10%; }
+.mei-nivel.w15 { width: 15%; }
+.mei-nivel.w20 { width: 20%; }
+.mei-nivel.w25 { width: 25%; }
+.mei-nivel.w30 { width: 30%; }
+.mei-nivel.w35 { width: 35%; }
+.mei-nivel.w40 { width: 40%; }
+.mei-nivel.w45 { width: 45%; }
+.mei-nivel.w50 { width: 50%; }
+.mei-nivel.w55 { width: 55%; }
+.mei-nivel.w60 { width: 60%; }
+.mei-nivel.w65 { width: 65%; }
+.mei-nivel.w70 { width: 70%; }
+.mei-nivel.w75 { width: 75%; }
+.mei-nivel.w80 { width: 80%; }
+.mei-nivel.w85 { width: 85%; }
+.mei-nivel.w90 { width: 90%; }
+.mei-nivel.w95 { width: 95%; }
+.mei-nivel.w100 { width: 100%; }

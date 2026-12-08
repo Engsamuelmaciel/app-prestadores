@@ -5,7 +5,7 @@ import { rotasAgenda } from "./agenda.js";
 import { rotasFinanceiro } from "./financeiro.js";
 import { rotasOrcamentos, orcamentoPublico, responderPublico } from "./orcamentos.js";
 import { rotasImagens, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
-import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais } from "./util.js";
+import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais, hojeBR } from "./util.js";
 
 const SESSAO_S = 7 * 86400, JANELA_S = 15 * 60, MAX_TENTATIVAS = 5, RECUPERACAO_S = 30 * 60;
 const MSG_LOGIN = "E-mail ou senha incorretos.";
@@ -149,6 +149,19 @@ async function clientes(req, db, s, id, url) {
       AND (?='' OR nome LIKE ? ESCAPE '\\' OR whatsapp LIKE ? ESCAPE '\\') ORDER BY nome COLLATE NOCASE LIMIT 300`).bind(s.negocio_id, arq, q, like, dig).all();
     return json({ itens: r.results });
   }
+  if (req.method === "GET" && id && url.pathname.endsWith("/ficha")) {                // tudo do cliente numa chamada: histórico e totais
+    const neg = s.negocio_id, hoje = hojeBR();
+    const c = await db.prepare("SELECT id,nome,whatsapp,endereco,observacoes,ativo,criado_em FROM clientes WHERE id=? AND negocio_id=?").bind(id, neg).first();
+    if (!c) throw new HttpError("Cliente não encontrado.", 404);
+    const [sv, orc, ag, tot, rec] = await Promise.all([
+      db.prepare("SELECT id,codigo,titulo,status,valor_combinado_centavos,valor_final_centavos,data_prevista,concluido_em FROM servicos WHERE negocio_id=? AND cliente_id=? ORDER BY criado_em DESC LIMIT 50").bind(neg, id).all(),
+      db.prepare("SELECT id,codigo,titulo,status,total_centavos,validade FROM orcamentos WHERE negocio_id=? AND cliente_id=? ORDER BY criado_em DESC LIMIT 50").bind(neg, id).all(),
+      db.prepare("SELECT id,titulo,data,hora FROM agenda_eventos WHERE negocio_id=? AND cliente_id=? AND status='agendado' AND data>=? ORDER BY data,hora LIMIT 10").bind(neg, id, hoje).all(),
+      db.prepare("SELECT COUNT(*) n, COALESCE(SUM(valor_final_centavos),0) faturado FROM servicos WHERE negocio_id=? AND cliente_id=? AND status='concluido'").bind(neg, id).first(),
+      db.prepare("SELECT COUNT(*) n, COALESCE(SUM(valor_centavos),0) total FROM contas WHERE negocio_id=? AND cliente_id=? AND tipo='receber' AND status='aberta'").bind(neg, id).first(),
+    ]);
+    return json({ cliente: c, servicos: sv.results, orcamentos: orc.results, proximos: ag.results, servicos_concluidos: tot.n, faturado_centavos: tot.faturado, a_receber_centavos: rec.total });
+  }
   if (req.method === "POST" && !id) {
     const [nome, wa, end, obs] = dadosCliente(await lerJson(req));
     const novo = uuid();
@@ -254,7 +267,7 @@ export default {
       if (p === "/api/eu" && req.method === "GET") return await eu(db, s);
       if (p === "/api/parametros" && req.method === "PUT") return await salvarParametros(req, db, s);
       let m;
-      if ((m = /^\/api\/clientes(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await clientes(req, db, s, m[1], url);
+      if ((m = /^\/api\/clientes(?:\/([0-9a-f-]{36})(?:\/ficha)?)?$/.exec(p))) return await clientes(req, db, s, m[1], url);
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
       if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
       if (p.startsWith("/api/orcamentos")) return await rotasOrcamentos(req, db, s, p, url);

@@ -12,14 +12,56 @@ const falha = (h, e, retry) => [h("div", { class: "erro", text: e.message }), h(
 const reais = c => formatarReais(c);
 const corLucro = v => v < 0 ? "neg" : "pos";
 
+// ================= ficha do cliente (contato) =================
+const STO = { rascunho: "Rascunho", enviado: "Enviado", aprovado: "Aprovado", recusado: "Recusado" };
+export async function ficha(cx, id) {
+  const { h, api, ic, aviso, folha } = cx;
+  let r; try { r = await api(`/clientes/${id}/ficha`); } catch (e) { return aviso(e.message); }
+  const c = r.cliente, corpo = h("div", { class: "form" }), d = folha("Cliente", corpo), sai = fn => () => { d.close(); fn(); };
+  const base = { cliente_id: c.id, cliente_nome: c.nome, cliente_whatsapp: c.whatsapp };
+  const num = (t, v, cls) => h("div", { class: "card mini-card" }, h("span", { class: "rotulo-peq", text: t }), h("b", { class: cls || "", text: v }));
+  const linha = (t, sub, v, fn) => h("li", {}, h("button", { class: "linkbtn", type: "button", onclick: sai(fn) }, h("span", { text: t }), h("small", { text: sub })), h("span", { class: "v", text: v }));
+  const lista = (t, itens) => itens.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: t }), h("ul", { class: "oc-itens" }, itens)) : null;
+  corpo.replaceChildren(...[
+    h("div", { class: "item sem-borda" }, cx.avatar(c.nome), h("div", { class: "corpo" }, h("b", { text: c.nome }), h("div", { class: "sub", text: cx.fone(c.whatsapp) || "Sem telefone" }), c.endereco ? h("div", { class: "sub", text: c.endereco }) : null)),
+    h("div", { class: "grade2" }, c.whatsapp ? h("a", { class: "btn bloco", href: "https://wa.me/55" + c.whatsapp, target: "_blank", rel: "noopener noreferrer" }, ic("chat"), "WhatsApp") : null,
+      c.whatsapp ? h("a", { class: "btn sec bloco", href: "tel:+55" + c.whatsapp }, "Ligar") : null),
+    c.observacoes ? h("p", { class: "muted", text: c.observacoes }) : null,
+    h("div", { class: "grade3" }, num("Serviços feitos", String(r.servicos_concluidos)), num("Faturado", reais(r.faturado_centavos)), num("A receber", reais(r.a_receber_centavos), r.a_receber_centavos ? "neg" : "")),
+    h("div", { class: "grade2" }, h("button", { class: "btn sec bloco", type: "button", onclick: sai(() => cx.novoServico(base)) }, "Novo serviço"), h("button", { class: "btn sec bloco", type: "button", onclick: sai(() => cx.novoOrcamento(base)) }, "Novo orçamento")),
+    h("button", { class: "btn sec bloco", type: "button", onclick: sai(() => cx.agendar(base)) }, "Marcar na agenda"),
+    lista("Próximos compromissos", r.proximos.map(e => h("li", {}, h("div", {}, e.titulo, h("small", { text: `${dBr(e.data)} às ${e.hora}` }))))),
+    lista("Serviços", r.servicos.map(x => linha(x.titulo, `${x.codigo} · ${ST[x.status]}`, reais(x.status === "concluido" ? x.valor_final_centavos : x.valor_combinado_centavos), () => cx.verServico(x.id))))
+    , lista("Orçamentos", r.orcamentos.map(x => linha(x.titulo, `${x.codigo} · ${STO[x.status] || x.status}`, reais(x.total_centavos), () => cx.verOrcamento(x.id)))),
+    !r.servicos.length && !r.orcamentos.length ? h("p", { class: "muted", text: "Ainda não há serviços nem orçamentos deste cliente." }) : null,
+    h("button", { class: "btn sec bloco", type: "button", onclick: sai(() => cx.editarCliente(c)) }, "Editar dados do cliente")].filter(Boolean));
+}
+
+// ================= comprovante =================
+function comprovante(cx, s) {
+  const { h, folha, ic, eu } = cx, falta = s.contas.filter(c => c.tipo === "receber" && c.status === "aberta"), faltaV = falta.reduce((t, c) => t + c.valor_centavos, 0), recebido = s.valor_final_centavos - faltaV;
+  const dia = dBr(s.concluido_em.slice(0, 10));
+  const par = (t, v, forte) => h("div", { class: "rc-par" + (forte ? " forte" : "") }, h("span", { text: t }), h("b", { text: v }));
+  const texto = [`*Comprovante de serviço* — ${eu.negocio.nome}`, `${s.codigo} · ${dia}`, s.cliente_nome && `Cliente: ${s.cliente_nome}`, `Serviço: ${s.titulo}`, `Valor: ${reais(s.valor_final_centavos)}`, `Recebido: ${reais(recebido)}`, faltaV ? `Falta receber: ${reais(faltaV)}` : "Pago por completo."].filter(Boolean).join("\n");
+  const corpo = h("div", { class: "recibo" }, h("div", { class: "rc-topo" }, h("b", { text: eu.negocio.nome }), h("span", { text: "Comprovante de serviço" })),
+    par("Número", s.codigo), par("Data", dia), s.cliente_nome ? par("Cliente", s.cliente_nome) : null, par("Serviço", s.titulo),
+    par("Valor do serviço", reais(s.valor_final_centavos)), par("Recebido", reais(recebido)), faltaV ? par("Falta receber", reais(faltaV), true) : par("Situação", "Pago por completo", true),
+    ...falta.map(c => par(`Parcela ${c.parcela_n}/${c.parcela_total}`, `${reais(c.valor_centavos)} · vence ${dBr(c.vencimento)}`)),
+    h("p", { class: "rc-nota", text: "Comprovante simples de serviço prestado. Não substitui nota fiscal." }),
+    h("div", { class: "nao-imprimir acoes-rc" }, h("button", { class: "btn bloco", type: "button", onclick: () => window.print() }, "Imprimir / salvar em PDF"),
+      s.cliente_whatsapp ? h("a", { class: "btn sec bloco", target: "_blank", rel: "noopener noreferrer", href: `https://wa.me/55${s.cliente_whatsapp}?text=${encodeURIComponent(texto)}` }, ic("chat"), "Enviar pelo WhatsApp") : null));
+  folha("Comprovante", corpo);
+}
+
 // ================= lista =================
 export async function montarServicos(cx) {
   const { h, api, ic, estado } = cx, f = estado.srv ||= { filtro: "aberto" };
   const chips = h("div", { class: "chips", role: "group", "aria-label": "Filtrar serviços" }, [["aberto", "Em aberto"], ["concluido", "Concluídos"], ["cancelado", "Cancelados"], ["", "Todos"]]
     .map(([v, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(f.filtro === v), text: t, onclick: () => { f.filtro = v; cx.recarregarAba(); } })));
   const lista = h("div", { class: "lista" }, h("div", { class: "esq" }));
+  const busca = h("div", { class: "busca" }, ic("search"), h("input", { class: "entrada", type: "search", "aria-label": "Buscar serviço", placeholder: "Buscar por serviço, cliente ou código", value: f.q || "", autocomplete: "off", oninput: ev => { f.q = ev.target.value; carregar(); } }));
   const carregar = async () => {
-    let it; try { it = (await api("/servicos" + (f.filtro ? "?status=" + f.filtro : ""))).itens; } catch (e) { return lista.replaceChildren(...falha(h, e, carregar)); }
+    let it; try { it = (await api("/servicos" + (f.filtro ? "?status=" + f.filtro : ""))).itens; const q = (f.q || "").trim().toLowerCase(); if (q) it = it.filter(x => [x.titulo, x.cliente_nome, x.codigo].join(" ").toLowerCase().includes(q)); } catch (e) { return lista.replaceChildren(...falha(h, e, carregar)); }
     if (!it.length) return lista.replaceChildren(h("div", { class: "vazio card" }, ic("work"), h("h2", { text: f.filtro === "aberto" ? "Nenhum serviço em aberto" : "Nada por aqui" }),
       h("p", { text: "Um serviço guarda o que foi combinado, o que você gastou e quanto sobrou de verdade." }), h("button", { class: "btn", type: "button", onclick: () => formServico(cx) }, ic("plus"), "Criar serviço")));
     lista.replaceChildren(...it.map(s => h("button", { class: "card item", type: "button", onclick: () => detalhe(cx, s.id, carregar) },
@@ -27,7 +69,7 @@ export async function montarServicos(cx) {
       h("div", { class: "dir" }, h("div", { class: "preco", text: reais(s.status === "concluido" ? s.valor_final_centavos : s.valor_combinado_centavos) }), h("span", { class: "selo st-" + CLS[s.status], text: ST[s.status] })))));
   };
   cx.aoSalvarSrv = carregar; carregar();
-  return [chips, lista];
+  return [busca, chips, lista];
 }
 
 // ================= formulário =================
@@ -124,6 +166,7 @@ export async function detalhe(cx, id, recarregar) {
     lr ? blocoDeixou(h, s.deixou_de_ganhar) : null);
   const contas = s.contas.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Cobranças e contas deste serviço" }), h("ul", { class: "oc-itens" }, s.contas.map(c => h("li", {}, h("div", {}, `${c.tipo === "receber" ? "A receber" : "A pagar"}${c.parcela_total > 1 ? ` ${c.parcela_n}/${c.parcela_total}` : ""}`, h("small", { text: `${c.status === "aberta" ? "vence " + dBr(c.vencimento) : c.status}` })), h("span", { class: "v", text: reais(c.valor_centavos) }))))) : null;
   const acoes = [], reabre = async () => { d.close(); await recarregar?.(); detalhe(cx, id, recarregar); };
+  if (s.status === "concluido") acoes.push(btn("Emitir comprovante", async () => { d.close(); comprovante(cx, s); }, "btn bloco"));
   if (s.status === "andamento") acoes.push(btn("+ Lançar custo", async () => { d.close(); lancarCusto(cx, s, reabre); }, "btn bloco"));
   if (s.status === "agendado") acoes.push(btn("Iniciar serviço", async () => { await api(`/servicos/${id}/iniciar`, "POST", {}); await reabrir("Serviço em andamento."); detalhe(cx, id, recarregar); }, "btn bloco"));
   if (ativo) { acoes.push(btn("Concluir serviço", async () => { d.close(); concluir(cx, s, recarregar); }, s.status === "agendado" ? "btn sec bloco" : "btn bloco"),

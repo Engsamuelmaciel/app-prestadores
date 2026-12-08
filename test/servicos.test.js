@@ -92,3 +92,15 @@ test("atendimento: nasce do compromisso da agenda (uma vez só), custo lançado 
   assert.equal((await post(a, s, `/api/servicos/${id}/concluir`, { valor_final_centavos: 150000, recebido_centavos: 150000, forma: "pix", custos: [{ id: sv.custos[1].id, real_centavos: 8000, pago: false }], vencimento_custos: hoje(3) })).status, 200);
   assert.equal((await post(a, s, `/api/servicos/${id}/notas`, { texto: "tarde" })).status, 409);   // depois de concluído não anota
 });
+
+test("ficha do cliente: histórico, totais e isolamento entre negócios", async () => {
+  const { a, s } = await conta("s5@teste.com");
+  const cli = (await post(a, s, "/api/clientes", { nome: "Maria Souza", whatsapp: "11912345678" })).dados.id;
+  const sv = (await post(a, s, "/api/servicos", { titulo: "Pintura", cliente_id: cli, valor_combinado_centavos: 50000 })).dados.id;
+  await post(a, s, `/api/servicos/${sv}/concluir`, { valor_final_centavos: 50000, recebido_centavos: 20000, forma: "pix", vencimento: hoje(5), custos: [] });
+  await post(a, s, "/api/orcamentos", { cliente_id: cli, titulo: "Reforma", itens: [{ descricao: "x", quantidade: 1, valor_centavos: 1000 }] });
+  const f = await get(a, s, `/api/clientes/${cli}/ficha`);
+  assert.equal(f.cliente.nome, "Maria Souza"); assert.equal(f.servicos.length, 1); assert.equal(f.servicos_concluidos, 1);
+  assert.equal(f.faturado_centavos, 50000); assert.equal(f.a_receber_centavos, 30000);
+  const outro = await a.criarConta("s6@teste.com"); assert.equal((await a.chamar(`/api/clientes/${cli}/ficha`, { sessao: outro })).status, 404);   // outro negócio não vê
+});

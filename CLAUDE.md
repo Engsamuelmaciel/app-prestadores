@@ -70,3 +70,7 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 
 ## Atendimento (migração 008)
 - Na agenda, "Marcar serviço" deixa escolher do catálogo (preenche nome, valor, duração). No compromisso, "Iniciar atendimento" cria o serviço (uma vez só por compromisso, `agenda_eventos.servico_id`), inicia e abre a tela de atendimento: "+ Lançar custo" na hora (já pago sai do caixa; "ainda não" vira conta a pagar ao concluir) e anotações (`servico_notas`). Concluir o serviço marca o compromisso como concluído. Testes: 53 automáticos + navegador.
+
+## Registro do serviço, comprovante e ficha do cliente
+- Serviço concluído é um registro: lista com busca (título, cliente, código) e filtro Concluídos; no detalhe, "Emitir comprovante" (número, data, cliente, valor, recebido, falta receber e parcelas; imprimir/PDF e enviar por WhatsApp; texto "não substitui nota fiscal"). Recebido = valor faturado − contas a receber em aberto do serviço. `concluido_em` guarda só a DATA (AAAA-MM-DD): não passar por `new Date` (volta um dia).
+- Ficha do cliente (Mais › Clientes › tocar no cliente; `GET /api/clientes/:id/ficha`): WhatsApp, ligar, totais (serviços feitos, faturado, a receber), próximos compromissos, serviços e orçamentos (abrem o registro), atalhos Novo serviço/orçamento/agenda e editar. "Tela do contato" foi interpretada como esta ficha. 54 testes.

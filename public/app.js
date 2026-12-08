@@ -201,7 +201,7 @@ function preencherClientes() {
     estado.q ? null : h("button", { class: "btn", type: "button", onclick: () => formCliente() }, ic("plus"), "Cadastrar cliente")));
   l.replaceChildren(...estado.clientes.map(c => h("div", { class: "card item" },
     h("div", { class: "avatar " + corAvatar(c.nome), "aria-hidden": "true", text: iniciais(c.nome) }),
-    h("button", { class: "corpo", type: "button", onclick: () => formCliente(c), "aria-label": "Editar " + c.nome }, h("b", { text: c.nome }), h("div", { class: "sub", text: foneBonito(c.whatsapp) || c.endereco || "Sem telefone" })),
+    h("button", { class: "corpo", type: "button", onclick: () => ctxOrc().verCliente(c.id), "aria-label": "Abrir ficha de " + c.nome }, h("b", { text: c.nome }), h("div", { class: "sub", text: foneBonito(c.whatsapp) || c.endereco || "Sem telefone" })),
     c.whatsapp ? h("a", { class: "btn mini", href: "https://wa.me/55" + c.whatsapp, target: "_blank", rel: "noopener noreferrer", "aria-label": "Abrir WhatsApp de " + c.nome }, ic("chat")) : null)));
 }
 function formCliente(c) {
@@ -312,6 +312,10 @@ function ctxOrc() {
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
   cx.novoServico = (base, rec) => carregarSrv().then(async m => { if (!estado.clientes) await carregarClientes(); if (!estado.catalogo) await carregarCatalogo(); m.formServico(cx, base, rec); });
   cx.atender = (ev, rec) => carregarSrv().then(async m => { if (!estado.clientes) await carregarClientes(); return m.atender(cx, ev, rec); });
+  cx.avatar = nome => h("div", { class: "avatar " + corAvatar(nome), "aria-hidden": "true", text: iniciais(nome) });
+  cx.fone = foneBonito; cx.editarCliente = formCliente;
+  cx.verOrcamento = id => carregarOrc().then(m => m.abrirDetalhe(cx, id));
+  cx.verCliente = id => carregarSrv().then(m => m.ficha(cx, id));
   cx.verServico = (id, rec) => carregarSrv().then(m => m.detalhe(cx, id, rec));
   cx.verCobrancas = () => { estado.fin = { ...(estado.fin || {}), sub: "contas", tipoConta: "receber", sit: "aberta" }; cx.irPara("financeiro"); };
   cx.depoisDeSalvar = id => { if (["calculadora", "inicio"].includes(estado.aba)) { estado.aba = "orcamentos"; desenhar(); } };

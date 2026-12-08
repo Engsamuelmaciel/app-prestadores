@@ -334,3 +334,12 @@ select.entrada { appearance: auto; }
   main:has(.ini-hero) > .ini-saud, main:has(.ini-hero) > .ini-hero, main:has(.ini-hero) > .ini-atalhos, main:has(.ini-hero) > .selo { grid-column: 1 / -1; }
 }
 .grade-nota { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
+.sem-borda { display: flex; gap: 12px; align-items: center; }
+.recibo { display: grid; gap: 8px; }
+.rc-topo { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 2px solid var(--brand); } .rc-topo b { font-size: 1.2rem; } .rc-topo span { color: var(--muted); }
+.rc-par { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); } .rc-par.forte b { color: var(--brand); }
+.rc-nota { color: var(--muted); font-size: .8rem; } .acoes-rc { display: grid; gap: 8px; margin-top: 8px; }
+@media print {
+  body:has(.recibo) .topo, body:has(.recibo) main, body:has(.recibo) .nav, body:has(.recibo) .fab, body:has(.recibo) .toast, .nao-imprimir, dialog header { display: none !important; }
+  dialog:has(.recibo) { position: static; box-shadow: none; max-height: none; max-width: none; width: 100%; margin: 0; border-radius: 0; overflow: visible; }
+}

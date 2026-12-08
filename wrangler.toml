@@ -16,3 +16,8 @@ binding = "DB"
 database_name = "app-prestadores-db-teste"
 database_id = "TROQUE-PELO-ID-DO-BANCO-DE-TESTE"
 migrations_dir = "migrations"
+
+# Fotos (logo, capa, galeria e pedidos). MARCADOR: criar o bucket só depois da autorização do responsável.
+[[r2_buckets]]
+binding = "FOTOS"
+bucket_name = "app-prestadores-fotos-teste"

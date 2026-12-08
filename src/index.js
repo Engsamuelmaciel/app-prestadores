@@ -1,4 +1,5 @@
 import { rotasVitrine, dadosPublicos, paginaPublica } from "./vitrine.js";
+import { rotasImagens, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais } from "./util.js";
 
 const SESSAO_S = 7 * 86400, JANELA_S = 15 * 60, MAX_TENTATIVAS = 5, RECUPERACAO_S = 30 * 60;
@@ -113,7 +114,8 @@ async function redefinir(req, env) {
 async function eu(db, s) {
   const n = await db.prepare("SELECT nome, status, fim_teste FROM negocios WHERE id=?").bind(s.negocio_id).first();
   const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
-  return json({ email: s.email, negocio: n, parametros: p, csrf: s.csrf });
+  const ped = await db.prepare("SELECT COUNT(*) n FROM pedidos_orcamento WHERE negocio_id=? AND status='novo'").bind(s.negocio_id).first();
+  return json({ email: s.email, negocio: n, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
 }
 
 async function salvarParametros(req, db, s) {
@@ -221,6 +223,9 @@ export default {
       if (escrita && origem && origem !== url.origin) throw new HttpError("Origem não permitida.", 403);
 
       if (req.method === "GET" && (v = /^\/api\/p\/([a-z0-9-]{3,30})$/.exec(p))) return await dadosPublicos(env.DB, v[1]);
+      const lim = { bloqueado, registrar, ip };
+      if (req.method === "GET" && (v = /^\/api\/img\/([a-f0-9]{32})$/.exec(p))) return await imagemPublica(env, v[1]);
+      if (req.method === "POST" && (v = /^\/api\/p\/([a-z0-9-]{3,30})\/(foto|pedido)$/.exec(p))) return await (v[2] === "foto" ? fotoPedidoPublica : pedidoPublico)(req, env, v[1], lim);
       if (PUBLICAS[p]) {
         if (req.method !== "POST") throw new HttpError("Método não permitido.", 405);
         return await PUBLICAS[p](req, env);
@@ -239,7 +244,8 @@ export default {
       let m;
       if ((m = /^\/api\/clientes(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await clientes(req, db, s, m[1], url);
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
-      if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p);
+      if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
+      if (p === "/api/imagens" || p.startsWith("/api/pedidos")) return await rotasImagens(req, env, s, p, url);
       if (p === "/api/categorias") return await categorias(req, db, s);
       throw new HttpError("Não encontrado.", 404);
     } catch (e) {

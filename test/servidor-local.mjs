@@ -6,10 +6,11 @@ import { extname, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import worker from "../src/index.js";
 import { criarBanco } from "./d1-local.js";
+import { criarR2 } from "./r2-local.js";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const porta = Number(process.argv[2]) || 8788;
-const env = { DB: criarBanco(), MODO_TESTE: "1" };
+const env = { DB: criarBanco(), FOTOS: criarR2(), MODO_TESTE: "1" };
 env.ASSETS = { fetch: async req => estatico(new URL(req.url).pathname) };
 
 const cab = {};

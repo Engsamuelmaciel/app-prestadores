@@ -204,3 +204,19 @@ button.pg-bloco-txt { display: grid; gap: 2px; min-width: 0; }
   .pg-abas { grid-template-columns: 1fr 1fr; }
   .vt-moldura { max-height: calc(100dvh - 130px); }
 }
+
+.nav button { position: relative; }
+.selo-n { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--danger); color: #fff; font-size: .72rem; font-weight: 800; display: grid; place-items: center; }
+.pg-selo { position: static; display: inline-grid; margin-left: 6px; vertical-align: middle; }
+.pg[data-aba="pedidos"] .pg-pv { display: none !important; }
+.pg[data-aba="pedidos"] .pg-corpo { grid-template-columns: minmax(0, 720px) !important; }
+.pg-foto { gap: 8px; }
+.pg-foto .rot { font-weight: 700; font-size: .92rem; }
+.pg-miniatura { width: 100%; max-height: 160px; object-fit: contain; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.pg-arq { display: none; }
+.pg-pedido { display: grid; gap: 10px; }
+.pg-desc { white-space: pre-line; overflow-wrap: anywhere; }
+.pg-fotos { display: flex; gap: 8px; flex-wrap: wrap; }
+.pg-fotos img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.pg-aba { white-space: nowrap; font-size: .92rem; padding: 0 4px; }
+.pg-selo { margin-left: 4px; min-width: 18px; height: 18px; font-size: .68rem; }

@@ -45,3 +45,33 @@
 @media (prefers-reduced-motion: no-preference) { .vt-btn, .vt-flutua { transition: transform .15s; } .vt-btn:active, .vt-flutua:active { transform: scale(.97); } }
 /* na prévia do editor o botão flutuante fica preso à moldura */
 .vt-moldura .vt-flutua { position: sticky; display: flex; width: max-content; margin: 0 auto; bottom: 12px; left: auto; transform: none; }
+
+.vt-capa { position: relative; overflow: hidden; }
+.vt-capa > * { position: relative; z-index: 1; }
+.vt-capa-fundo { position: absolute !important; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0 !important; }
+.vt-capa-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,.72)); z-index: 0; }
+.vt-capa-foto h1, .vt-capa-foto .vt-sub, .vt-capa-foto .vt-nome { color: #fff; }
+.vt-logo { width: 84px; height: 84px; object-fit: contain; border-radius: 20px; background: var(--vt-cartao); padding: 6px; border: 1px solid var(--vt-borda); }
+.vt-foto { width: 100%; max-height: 360px; object-fit: cover; border-radius: 16px; }
+.vt-galeria { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 600px) { .vt-galeria { grid-template-columns: repeat(3, 1fr); } }
+.vt-gitem { display: grid; gap: 4px; text-decoration: none; color: inherit; }
+.vt-gitem img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--vt-borda); }
+.vt-form { display: grid; gap: 14px; }
+.vt-campo { display: grid; gap: 6px; font-weight: 700; font-size: .92rem; }
+.vt-form input:not([type=file]), .vt-form textarea { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--vt-borda); background: var(--vt-cartao); color: var(--vt-texto); font: inherit; font-weight: 500; font-size: 16px; }
+.vt-form textarea { resize: vertical; }
+.vt-form input:focus-visible, .vt-form textarea:focus-visible { outline: 3px solid var(--vt-destaque); outline-offset: 2px; }
+.vt-arq { font: inherit; font-weight: 500; min-height: 44px; }
+.vt-isca { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.vt-minis { display: flex; gap: 8px; flex-wrap: wrap; }
+.vt-mini { position: relative; width: 72px; height: 72px; }
+.vt-mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.vt-mini button { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--vt-texto); color: var(--vt-fundo); font-size: 18px; line-height: 1; cursor: pointer; }
+.vt-msg { background: #fee4e2; color: #8a1c14; border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+.vt-ok { background: color-mix(in srgb, var(--vt-primaria) 16%, var(--vt-fundo)); border-radius: 14px; padding: 16px; font-weight: 700; }
+.vt-form .vt-btn { border: 0; cursor: pointer; font-size: 1rem; }
+.vt-form .vt-btn[disabled] { opacity: .6; cursor: progress; }
+.vt-cartao, .vt-itens, .vt-sec { min-width: 0; }
+.vt-linha { flex-wrap: wrap; }
+.vt-grade-duas .vt-preco { white-space: normal; }

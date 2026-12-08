@@ -1,11 +1,12 @@
 import worker from "../src/index.js";
 import { criarBanco } from "./d1-local.js";
+import { criarR2 } from "./r2-local.js";
 
 export const SENHA = "Senha-Forte-123";
 let n = 0;
 export function ambiente() {
   const db = criarBanco();
-  const env = { DB: db, MODO_TESTE: "1", ASSETS: { fetch: async () => new Response("estatico") } };
+  const env = { DB: db, FOTOS: criarR2(), MODO_TESTE: "1", ASSETS: { fetch: async () => new Response("estatico") } };
   const base = "https://app.teste";
   // sessão = {cookie, csrf}; ip distinto por padrão para o limite de taxa não atrapalhar outros testes
   async function chamar(caminho, { metodo = "GET", corpo, sessao, ip = "10.0.0." + (++n % 250), origem } = {}) {

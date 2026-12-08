@@ -1,13 +1,14 @@
 // Editor da página pública (vitrine): blocos, aparência e prévia ao vivo. Carregado só quando a aba "Página" abre.
 import { PALETAS, FONTES, CARTOES, GRADES, BLOCOS, MODELOS, MAX_BLOCOS, slugDe, validarSlug, resolverTema, HEX_RE } from "/vitrine-modelo.js";
 import { renderVitrine } from "/vitrine-render.js";
+import { prepararImagem } from "/imagem.js";
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
 const copia = (o) => JSON.parse(JSON.stringify(o));
 
-export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo, formatarReais }) {
+export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo, formatarReais, enviarImagem, pedidosNovos, setPedidosNovos, recarregarClientes, abaInicial }) {
   const d = await api("/vitrine");
-  const s = { slug: d.slug || d.sugestao, cfg: d.rascunho, aba: "conteudo", no_ar: d.no_ar, alterado: !!d.alterado, status: "salvo", erroSlug: "" };
+  const s = { slug: d.slug || d.sugestao, cfg: d.rascunho, aba: abaInicial || "conteudo", no_ar: d.no_ar, alterado: !!d.alterado, status: "salvo", erroSlug: "" };
   const raiz = h("div", { class: "pg" });
   const previa = h("div", { class: "vt-moldura" }, h("div", { id: "pg-vt" }));
   const urlPublica = () => `${location.origin}/v/${s.slug}`;
@@ -41,6 +42,24 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
     return h("div", { class: "campo" }, h("label", { for: id, text: rotulo }),
       prefixo ? h("div", { class: "prefixo-txt" }, h("span", { text: prefixo }), el) : el, dica ? h("span", { class: "dica", text: dica }) : null);
   }
+  // foto: prepara no aparelho (reduz e tira EXIF), envia e guarda só o código
+  async function subirArquivo(file, opc) { const blob = await prepararImagem(file, opc); return (await enviarImagem(blob)).id; }
+  function campoImagem(rotulo, obj, k, opc = {}) {
+    const caixa = h("div", { class: "campo pg-foto" }), arq = h("input", { type: "file", accept: "image/*", class: "pg-arq", "aria-label": rotulo });
+    const desenharFoto = (carregando) => {
+      caixa.replaceChildren(h("span", { class: "rot", text: rotulo }),
+        obj[k] ? h("img", { class: "pg-miniatura", src: "/api/img/" + obj[k], alt: "" }) : null,
+        h("div", { class: "pg-opcoes" },
+          h("button", { class: "btn sec", type: "button", disabled: carregando, onclick: () => arq.click() }, carregando ? "Enviando…" : obj[k] ? "Trocar foto" : "Escolher foto"),
+          obj[k] && !carregando ? h("button", { class: "btn perigo", type: "button", onclick: () => { obj[k] = ""; desenharFoto(false); mudou(); } }, "Remover") : null), arq);
+    };
+    arq.addEventListener("change", async () => {
+      const f = arq.files[0]; if (!f) return; desenharFoto(true);
+      try { obj[k] = await subirArquivo(f, opc); mudou(); } catch (e) { aviso(e.message); }
+      desenharFoto(false);
+    });
+    desenharFoto(false); return caixa;
+  }
   function desenharSlugErro() { const e = raiz.querySelector(".pg-slug-erro"); if (e) { e.textContent = s.erroSlug || validarSlug(s.slug); e.hidden = !e.textContent; } }
 
   // ---------- painel: conteúdo ----------
@@ -62,7 +81,7 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
   function editarBloco(b) {
     const def = BLOCOS[b.tipo];
     const corpo = h("div", { class: "form" });
-    const campos = (obj, defs) => defs.map((f) => entrada(f.rotulo, obj[f.k], { area: f.tipo === "area", max: f.max, inputmode: f.tipo === "url" ? "url" : null, aoMudar: (v) => { obj[f.k] = v; mudou(); } }));
+    const campos = (obj, defs) => defs.map((f) => f.tipo === "imagem" ? campoImagem(f.rotulo, obj, f.k, { max: 1600 }) : entrada(f.rotulo, obj[f.k], { area: f.tipo === "area", max: f.max, inputmode: f.tipo === "url" ? "url" : null, aoMudar: (v) => { obj[f.k] = v; mudou(); } }));
     corpo.append(...campos(b, def.campos));
     if (!def.campos.length) corpo.append(h("p", { class: "muted", text: "Este bloco não tem o que editar. Use as setas para mudar de lugar." }));
     if (def.lista) {
@@ -71,7 +90,7 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
       const redesenhar = () => {
         area.replaceChildren(...b[L.k].map((it, i) => h("div", { class: "pg-item" }, ...campos(it, L.campos),
           h("button", { class: "btn perigo mini", type: "button", onclick: () => { b[L.k].splice(i, 1); redesenhar(); mudou(); } }, "Remover este item"))),
-          b[L.k].length < L.max ? h("button", { class: "btn sec bloco", type: "button", onclick: () => { b[L.k].push(Object.fromEntries(L.campos.map((f) => [f.k, ""]))); redesenhar(); mudou(); } }, ic("plus"), `Adicionar (${b[L.k].length}/${L.max})`) : h("p", { class: "muted", text: `Limite de ${L.max} itens.` }));
+          L.campos[0].tipo === "imagem" ? fotosEmLote(b, L, redesenhar) : b[L.k].length < L.max ? h("button", { class: "btn sec bloco", type: "button", onclick: () => { b[L.k].push(Object.fromEntries(L.campos.map((f) => [f.k, ""]))); redesenhar(); mudou(); } }, ic("plus"), `Adicionar (${b[L.k].length}/${L.max})`) : h("p", { class: "muted", text: `Limite de ${L.max} itens.` }));
       };
       redesenhar(); corpo.append(h("h3", { class: "pg-sub", text: L.rotulo }), area);
       const cat = b.tipo === "servicos" ? catalogo() : [];
@@ -83,6 +102,19 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
     }
     const dlg = folha(def.rotulo, corpo);
     dlg.addEventListener("close", desenharBlocos);
+  }
+  function fotosEmLote(b, L, redesenhar) {
+    const arq = h("input", { type: "file", accept: "image/*", multiple: "", class: "pg-arq", "aria-label": "Escolher fotos" });
+    const btn = h("button", { class: "btn sec bloco", type: "button", onclick: () => arq.click() }, ic("plus"), `Adicionar fotos (${b[L.k].length}/${L.max})`);
+    arq.addEventListener("change", async () => {
+      btn.disabled = true; btn.textContent = "Enviando…";
+      for (const f of [...arq.files]) {
+        if (b[L.k].length >= L.max) { aviso(`Limite de ${L.max} fotos.`); break; }
+        try { b[L.k].push({ imagem: await subirArquivo(f, { max: 1600 }), legenda: "" }); mudou(); } catch (e) { aviso(e.message); }
+      }
+      redesenhar();
+    });
+    return h("div", {}, btn, arq);
   }
   function adicionarBloco() {
     if (s.cfg.blocos.length >= MAX_BLOCOS) return aviso(`No máximo ${MAX_BLOCOS} blocos.`);
@@ -111,6 +143,7 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
         entrada("Nome do negócio", p.nome, { max: 60, aoMudar: (v) => { p.nome = v; mudou(); } }),
         entrada("Frase curta", p.slogan, { max: 120, aoMudar: (v) => { p.slogan = v; mudou(); } }),
         entrada("WhatsApp (com DDD)", p.whatsapp, { max: 16, inputmode: "tel", aoMudar: (v) => { p.whatsapp = v; mudou(); }, dica: "Os pedidos de orçamento chegam por aqui." }),
+        campoImagem("Logo (opcional)", p, "logo", { max: 512, png: true }),
         entrada("Instagram (sem @)", p.instagram, { max: 40, aoMudar: (v) => { p.instagram = v; mudou(); } }),
         slugEl, h("div", { class: "erro pg-slug-erro", role: "alert", hidden: true })),
       h("section", { class: "pg-sec" }, h("h2", { text: "Blocos da página" }), listaBlocos,
@@ -143,6 +176,32 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
       grupo("Formato dos cartões", CARTOES, "cartao"), grupo("Disposição das listas", GRADES, "grade"));
   }
 
+  // ---------- pedidos de orçamento ----------
+  const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const ROT = { novo: "Novo", visto: "Visto", convertido: "Virou cliente", descartado: "Descartado" };
+  let soNovos = true;
+  function painelPedidos() {
+    const caixa = h("div", { class: "pg-painel" }, h("div", { class: "esq" }));
+    const carregar = async () => {
+      let d; try { d = await api("/pedidos" + (soNovos ? "?status=novo" : "")); } catch (e) { return caixa.replaceChildren(h("div", { class: "erro", text: e.message })); }
+      setPedidosNovos(d.novos); pedidosNovos = d.novos; desenharAbas();
+      const mudar = async (id, st) => { try { await api("/pedidos/" + id, "PUT", { status: st }); await carregar(); } catch (e) { aviso(e.message); } };
+      caixa.replaceChildren(
+        h("div", { class: "pg-opcoes" }, [[true, "Novos"], [false, "Todos"]].map(([v, n]) => h("button", { class: "btn sec pg-opcao", type: "button", "aria-pressed": soNovos === v ? "true" : "false", onclick: () => { soNovos = v; carregar(); } }, n))),
+        ...(d.itens.length ? d.itens.map((p) => h("article", { class: "card pg-pedido" },
+          h("div", { class: "pg-linha" }, h("strong", { text: p.nome }), h("span", { class: "muted", text: `${quando(p.criado_em)} · ${ROT[p.status]}` })),
+          h("p", { class: "pg-desc", text: p.descricao }),
+          p.fotos.length ? h("div", { class: "pg-fotos" }, p.fotos.map((f) => h("a", { href: "/api/pedidos/img/" + f, target: "_blank", rel: "noopener" }, h("img", { src: "/api/pedidos/img/" + f, alt: "Foto do pedido", loading: "lazy" })))) : null,
+          h("div", { class: "pg-botoes" },
+            h("a", { class: "btn", target: "_blank", rel: "noopener noreferrer", href: `https://wa.me/55${p.whatsapp}?text=${encodeURIComponent(`Olá, ${p.nome}! Recebi seu pedido de orçamento e já te respondo.`)}`, onclick: () => { if (p.status === "novo") mudar(p.id, "visto"); } }, ic("chat"), "Chamar no WhatsApp"),
+            !p.cliente_id ? h("button", { class: "btn sec", type: "button", onclick: async () => { try { await api(`/pedidos/${p.id}/cliente`, "POST", {}); recarregarClientes(); aviso("Cliente cadastrado."); await carregar(); } catch (e) { aviso(e.message); } } }, "Salvar como cliente") : null,
+            p.status === "novo" ? h("button", { class: "btn link", type: "button", onclick: () => mudar(p.id, "visto") }, "Marcar como visto") : null,
+            p.status === "descartado" ? h("button", { class: "btn link", type: "button", onclick: () => mudar(p.id, "novo") }, "Reabrir") : p.status !== "convertido" ? h("button", { class: "btn link", type: "button", onclick: () => mudar(p.id, "descartado") }, "Descartar") : null)))
+          : [h("div", { class: "vazio" }, h("p", { text: soNovos ? "Nenhum pedido novo." : "Nenhum pedido ainda." }), h("p", { class: "muted", text: "Quando alguém preencher o formulário da sua página, o pedido aparece aqui." }))]));
+    };
+    carregar(); return caixa;
+  }
+
   // ---------- topo e abas ----------
   async function publicar(btn) {
     btn.disabled = true; const t = btn.textContent; btn.textContent = "Publicando…";
@@ -172,16 +231,16 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
   }
   const abas = h("div", { class: "pg-abas", role: "tablist" });
   function desenharAbas() {
-    abas.replaceChildren(...[["conteudo", "Conteúdo"], ["visual", "Aparência"], ["previa", "Prévia"]].map(([id, nome]) =>
-      h("button", { class: "pg-aba" + (id === "previa" ? " so-cel" : ""), type: "button", role: "tab", "aria-selected": s.aba === id ? "true" : "false", onclick: () => { s.aba = id; desenhar(); } }, nome)));
+    abas.replaceChildren(...[["conteudo", "Conteúdo"], ["visual", "Aparência"], ["previa", "Prévia"], ["pedidos", "Pedidos"]].map(([id, nome]) =>
+      h("button", { class: "pg-aba" + (id === "previa" ? " so-cel" : ""), type: "button", role: "tab", "aria-selected": s.aba === id ? "true" : "false", onclick: () => { s.aba = id; desenhar(); } }, nome, id === "pedidos" && pedidosNovos ? h("span", { class: "selo-n pg-selo", text: String(pedidosNovos) }) : null)));
   }
   const corpo = h("div", { class: "pg-corpo" }), colEd = h("div", { class: "pg-ed" }), colPv = h("div", { class: "pg-pv" }, h("p", { class: "muted pg-pv-rot", text: "Prévia ao vivo" }), previa);
   corpo.append(colEd, colPv);
   function desenhar() {
     raiz.dataset.aba = s.aba;
     desenharAbas(); desenharTopo();
-    const ed = s.aba === "visual" ? painelVisual() : painelConteudo();
-    colEd.replaceChildren(ed); if (s.aba !== "visual") desenharBlocos();
+    colEd.replaceChildren(s.aba === "visual" ? painelVisual() : s.aba === "pedidos" ? painelPedidos() : painelConteudo());
+    if (s.aba === "conteudo" || s.aba === "previa") desenharBlocos();
     desenharSlugErro();
     renderVitrine(s.cfg, previa.firstChild);
   }

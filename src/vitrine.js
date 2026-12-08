@@ -1,4 +1,5 @@
 import { json, HttpError, lerJson } from "./util.js";
+import { limparOrfas } from "./imagens.js";
 import { sanear, validarSlug, slugDe } from "../public/vitrine-modelo.js";
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,7 +31,7 @@ const estado = (r, extra = {}) => ({
 });
 
 // rotas do prestador (já autenticado, sempre filtradas por negocio_id da sessão)
-export async function rotasVitrine(req, db, s, p) {
+export async function rotasVitrine(req, db, s, p, env) {
   const neg = s.negocio_id;
   const atual = () => db.prepare("SELECT * FROM vitrines WHERE negocio_id=?").bind(neg).first();
   if (p === "/api/vitrine" && req.method === "GET") {
@@ -58,6 +59,7 @@ export async function rotasVitrine(req, db, s, p) {
     const n = JSON.parse(r.rascunho).perfil;
     if (!n.whatsapp) throw new HttpError("Informe o WhatsApp em \"Seus dados\" para receber pedidos de orçamento.");
     await db.prepare("UPDATE vitrines SET publicado=rascunho, publicado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE negocio_id=?").bind(neg).run();
+    await limparOrfas(env, neg);
     return json({ ok: true, slug: r.slug });
   }
   if (p === "/api/vitrine/despublicar" && req.method === "POST") {

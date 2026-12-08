@@ -155,7 +155,7 @@ function casca(titulo, conteudo, fab, larga) {
     h("main", { id: "principal", class: larga ? "larga" : null }, conteudo),
     fab ? h("button", { class: "btn fab", type: "button", onclick: fab[1] }, ic("plus"), fab[0]) : null,
     h("nav", { class: "nav", "aria-label": "Menu principal" }, ABAS.map(([id, nome, icone]) =>
-      h("button", { type: "button", "aria-current": estado.aba === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome)))
+      h("button", { type: "button", "data-aba": id, "aria-current": estado.aba === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome, id === "pagina" && estado.eu.pedidos_novos ? h("span", { class: "selo-n", text: String(estado.eu.pedidos_novos) }) : null)))
   ].filter(Boolean));
 }
 const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }), h("div", { class: "esq" })];
@@ -179,6 +179,7 @@ function telaInicio() {
       h("button", { class: "card item", type: "button", onclick: () => { estado.aba = "servicos"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: ns ?? "–" }), h("div", { class: "rotulo-peq", text: "serviços no catálogo" })))),
     h("section", { class: "card" }, h("strong", { text: "Primeiros passos" }),
       h("ul", { class: "passos" }, passos.map(([t, feito]) => h("li", { class: feito ? "ok" : "" }, ic(feito ? "check" : "clock"), h("span", { text: t }))))),
+    estado.eu.pedidos_novos ? h("button", { class: "card item", type: "button", onclick: () => { estado.abaPagina = "pedidos"; estado.aba = "pagina"; desenhar(); } }, h("div", { class: "corpo" }, h("div", { class: "num", text: estado.eu.pedidos_novos }), h("div", { class: "rotulo-peq", text: estado.eu.pedidos_novos === 1 ? "pedido de orçamento novo" : "pedidos de orçamento novos" }))) : null,
     h("p", { class: "selo aviso", text: dias ? `Teste grátis: ${dias} ${dias === 1 ? "dia restante" : "dias restantes"}` : "Seu teste grátis terminou" })
   ]);
 }
@@ -279,12 +280,24 @@ function formServico(s) {
   document.getElementById("s-nome").focus();
 }
 
+async function enviarImagem(blob) {
+  let r;
+  try { r = await fetch("/api/imagens", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type, "x-csrf": csrf }, body: blob }); }
+  catch { throw new Error("Sem internet. Confira a conexão e tente de novo."); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erro || "Não consegui enviar a foto.");
+  return d;
+}
 // ---------- página pública (editor carregado só aqui) ----------
 async function telaPagina() {
   casca("Minha página", esqueleto(), null, true);
   try {
     const { montarPagina } = await import("/editor.js");
-    const no = await montarPagina({ h, ic, api, aviso, folha, negocio: estado.eu.negocio, catalogo: () => estado.catalogo || [], formatarReais });
+    const no = await montarPagina({ h, ic, api, aviso, folha, negocio: estado.eu.negocio, catalogo: () => estado.catalogo || [], formatarReais,
+      enviarImagem, pedidosNovos: estado.eu.pedidos_novos || 0, abaInicial: estado.abaPagina,
+      setPedidosNovos: n => { estado.eu.pedidos_novos = n; document.querySelector(".nav .selo-n")?.remove(); if (n) document.querySelector('.nav button[data-aba="pagina"]')?.append(h("span", { class: "selo-n", text: String(n) })); },
+      recarregarClientes: () => carregarClientes() });
+    estado.abaPagina = null;
     if (estado.aba === "pagina") casca("Minha página", no, null, true);
   } catch (e) { if (estado.aba === "pagina") casca("Minha página", h("div", { class: "erro", text: e.message }), null, true); }
 }

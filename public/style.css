@@ -402,3 +402,38 @@ main > * { min-width: 0; }
 .at-res.ok { background: #e3f4f0; color: #0b5d56; }
 .at-res.neg { background: #fdeceb; color: #a3261f; }
 .at-res small { color: inherit; opacity: .85; }
+
+/* ---- ícones novos (contas) ---- */
+:root { --ic-down: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M17%207%207%2017'/%3E%3Cpath%20d='M17%2017H7V7'/%3E%3C/svg%3E"); --ic-up: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M7%207h10v10'/%3E%3Cpath%20d='M7%2017%2017%207'/%3E%3C/svg%3E"); --ic-alert: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='M12%208v4M12%2016h.01'/%3E%3C/svg%3E"); --ic-okc: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='m9%2012%202%202%204-4'/%3E%3C/svg%3E"); }
+.ic-down { --m: var(--ic-down); } .ic-up { --m: var(--ic-up); } .ic-alert { --m: var(--ic-alert); } .ic-okc { --m: var(--ic-okc); }
+
+/* ---- contas ---- */
+.ct-topo { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.ct-seg { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border-radius: 16px; background: #e9efed; min-width: min(100%, 320px); }
+.ct-seg button { border: 0; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 700; background: transparent; color: #44605b; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+.ct-seg button[aria-pressed="true"] { background: #fff; color: #0b5d56; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.ct-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ct-tile { padding: 12px 14px; display: grid; gap: 2px; }
+.ct-tile b { font-size: 1.15rem; }
+.ct-tile.alerta { background: #fdeceb; }
+.ct-grupo { margin: 14px 2px 6px; font-weight: 700; color: #44605b; font-size: .85rem; letter-spacing: .03em; text-transform: uppercase; }
+.ct-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 10px; }
+.ct-linha { display: flex; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+.ct-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.ct-ico { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.ct-ico .ic { width: 22px; height: 22px; }
+.ct-ico.in { background: #dff3e8; color: #167a45; }
+.ct-ico.out { background: #fdeceb; color: #b3261e; }
+.ct-ico.feito { background: #e9efed; color: #5a706b; }
+.ct-meio { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ct-meio b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ct-meio small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-dir { display: grid; justify-items: end; gap: 4px; }
+.ct-dir b { white-space: nowrap; }
+.ct-quando { font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #e9efed; color: #44605b; white-space: nowrap; }
+.ct-quando.atrasada { background: #fdeceb; color: #b3261e; }
+.ct-quando.hoje { background: #fff1d6; color: #8a5a00; }
+.ct-wa { display: grid; place-items: center; width: 52px; border-left: 1px solid #e3e9e7; color: #167a45; text-decoration: none; }
+.ct-wa .ic { width: 24px; height: 24px; }
+.ct-card details { margin-top: 10px; }
+@media (max-width: 520px) { .ct-tile b { font-size: 1rem; } .ct-tiles { gap: 6px; } }

@@ -13,7 +13,7 @@ const svg = (tag, at = {}, ...f) => { const e = document.createElementNS("http:/
 export async function montarFinanceiro(cx) {
   const { h, estado } = cx, f = estado.fin ||= { sub: "resumo", mes: hojeBr().slice(0, 7), tipoConta: "receber", sit: "aberta", de: null, ate: null };
   const corpo = h("div", { class: "form" });
-  const chips = h("div", { class: "chips", role: "group", "aria-label": "Partes do financeiro" }, [["resumo", "Resumo"], ["caixa", "Caixa"], ["contas", "Contas"], ["relatorio", "Relatório"]]
+  const chips = h("div", { class: "chips", role: "group", "aria-label": "Partes do financeiro" }, [["resumo", "Resumo"], ["contas", "Contas"], ["caixa", "Extrato"], ["relatorio", "Contador"]]
     .map(([v, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(f.sub === v), text: t, onclick: () => { f.sub = v; cx.recarregarAba(); } })));
   const recarregar = () => cx.recarregarAba();
   ({ resumo, caixa, contas, relatorio })[f.sub](cx, f, corpo, recarregar);
@@ -102,19 +102,42 @@ function detalheLancamento(cx, l) {
 // ---------- contas ----------
 async function contas(cx, f, corpo) {
   const { h, api, ic } = cx;
-  const par = (v, t) => h("button", { type: "button", class: "chip", "aria-pressed": String(f.tipoConta === v), text: t, onclick: () => { f.tipoConta = v; cx.recarregarAba(); } });
+  const par = (v, t, icone) => h("button", { type: "button", "aria-pressed": String(f.tipoConta === v), onclick: () => { f.tipoConta = v; cx.recarregarAba(); } }, ic(icone), t);
   const sit = (v, t) => h("button", { type: "button", class: "chip", "aria-pressed": String(f.sit === v), text: t, onclick: () => { f.sit = v; cx.recarregarAba(); } });
-  const topo = [h("div", { class: "chips" }, par("receber", "A receber"), par("pagar", "A pagar")), h("div", { class: "chips" }, sit("aberta", "Em aberto"), sit("atrasada", "Atrasadas"), sit("paga", "Pagas"), sit("cancelada", "Canceladas"))];
-  const lista = h("div", { class: "lista" }, h("div", { class: "esq" }));
-  corpo.replaceChildren(...topo, lista);
-  let r;
-  try { r = (await api(`/contas?tipo=${f.tipoConta}&situacao=${f.sit}`)).itens; } catch (e) { return lista.replaceChildren(...falhaNo(h, e, () => contas(cx, f, corpo))); }
-  if (!r.length) return lista.replaceChildren(h("div", { class: "vazio card" }, ic("work"), h("h2", { text: "Nada por aqui" }), h("p", { text: f.sit === "atrasada" ? "Nenhuma conta atrasada. Bom sinal." : "Nenhuma conta nesta situação." }),
-    h("button", { class: "btn", type: "button", onclick: () => formConta(cx, f.tipoConta) }, ic("plus"), f.tipoConta === "receber" ? "Nova conta a receber" : "Nova conta a pagar")));
-  lista.replaceChildren(...r.map(c => h("button", { class: "card item", type: "button", onclick: () => detalheConta(cx, c) },
-    h("div", { class: "corpo" }, h("b", { text: c.descricao + (c.parcela_total > 1 ? ` (${c.parcela_n}/${c.parcela_total})` : "") }),
-      h("div", { class: "sub", text: [c.cliente_nome, (c.situacao === "paga" ? "paga em " + dBr(c.pago_em) : "vence " + dBr(c.vencimento))].filter(Boolean).join(" · ") })),
-    h("div", { class: "dir" }, h("div", { class: "preco", text: formatarReais(c.valor_centavos) }), h("span", { class: "selo st-" + (c.situacao === "atrasada" ? "recusado" : c.situacao === "paga" ? "aprovado" : c.situacao === "cancelada" ? "rascunho" : "enviado"), text: SIT[c.situacao] })))));
+  const rec = f.tipoConta === "receber";
+  const topo = [h("div", { class: "ct-topo" }, h("div", { class: "ct-seg", role: "group", "aria-label": "Tipo de conta" }, par("receber", "A receber", "down"), par("pagar", "A pagar", "up")),
+      h("button", { class: "btn", type: "button", onclick: () => formConta(cx, f.tipoConta) }, ic("plus"), rec ? "Nova cobrança" : "Nova conta a pagar")),
+    h("div", { class: "chips" }, sit("aberta", "Em aberto"), sit("atrasada", "Atrasadas"), sit("paga", rec ? "Recebidas" : "Pagas"), sit("cancelada", "Canceladas"))];
+  const tiles = h("div", { class: "ct-tiles" }), lista = h("div", { class: "form" }, h("div", { class: "esq" }));
+  corpo.replaceChildren(...topo, tiles, lista);
+  let r, pn;
+  try { [r, pn] = await Promise.all([api(`/contas?tipo=${f.tipoConta}&situacao=${f.sit}`), api("/financeiro/painel?mes=" + f.mes)]); } catch (e) { return lista.replaceChildren(...falhaNo(h, e, () => contas(cx, f, corpo))); }
+  r = r.itens; const t = rec ? pn.receber : pn.pagar;
+  const tile = (rot, v, extra, cls = "") => h("div", { class: "card ct-tile " + cls }, h("span", { class: "rotulo-peq", text: rot }), h("b", { text: v }), h("small", { class: "muted", text: extra }));
+  const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  tiles.replaceChildren(tile(rec ? "A receber" : "A pagar", formatarReais(t.total), plural(t.qtd, "parcela", "parcelas")),
+    tile("Atrasado", formatarReais(t.atrasado), t.qtd_atrasada ? plural(t.qtd_atrasada, "parcela", "parcelas") : "nada atrasado", t.qtd_atrasada ? "alerta" : ""),
+    tile(rec ? "Entrou no mês" : "Saiu no mês", formatarReais(rec ? pn.entradas_centavos : pn.saidas_centavos), nomeMes(f.mes)));
+  if (!r.length) return lista.replaceChildren(h("div", { class: "vazio card" }, ic(f.sit === "atrasada" ? "okc" : "work"), h("h2", { text: f.sit === "atrasada" ? "Nada atrasado" : "Nada por aqui" }), h("p", { text: f.sit === "atrasada" ? "Bom sinal: nenhuma conta passou do vencimento." : "Nenhuma conta nesta situação." }),
+    h("button", { class: "btn", type: "button", onclick: () => formConta(cx, f.tipoConta) }, ic("plus"), rec ? "Nova cobrança" : "Nova conta a pagar")));
+  const hoje = hojeBr(), dias = v => Math.round((Date.parse(v + "T00:00:00Z") - Date.parse(hoje + "T00:00:00Z")) / 864e5);
+  const quando = c => { if (c.situacao === "paga") return [rec ? "recebida em " + dBr(c.pago_em) : "paga em " + dBr(c.pago_em), ""]; if (c.situacao === "cancelada") return ["cancelada", ""]; const d = dias(c.vencimento);
+    return d < 0 ? [`venceu há ${-d} dia${d === -1 ? "" : "s"}`, "atrasada"] : d === 0 ? ["vence hoje", "hoje"] : d === 1 ? ["vence amanhã", "hoje"] : [`vence em ${d} dias`, ""]; };
+  const linha = c => {
+    const [qt, cls] = quando(c), aberta = c.status === "aberta", feito = !aberta;
+    const nome = (c.cliente_nome || "").split(" ")[0], texto = `Olá${nome ? ", " + nome : ""}! Passando para lembrar do pagamento de "${c.descricao}": ${formatarReais(c.valor_centavos)}, com vencimento em ${dBr(c.vencimento)}. Qualquer dúvida é só chamar!`;
+    return h("div", { class: "card ct-linha" },
+      h("button", { class: "ct-item", type: "button", onclick: () => detalheConta(cx, c) },
+        h("span", { class: "ct-ico " + (feito ? "feito" : cls === "atrasada" || !rec ? "out" : "in") }, ic(feito ? "okc" : cls === "atrasada" ? "alert" : rec ? "down" : "up")),
+        h("span", { class: "ct-meio" }, h("b", { text: c.descricao + (c.parcela_total > 1 ? ` (${c.parcela_n}/${c.parcela_total})` : "") }), h("small", { class: "muted", text: [c.cliente_nome, c.categoria].filter(Boolean).join(" · ") || (rec ? "Sem cliente" : "Sem categoria") })),
+        h("span", { class: "ct-dir" }, h("b", { text: formatarReais(c.valor_centavos) }), h("span", { class: "ct-quando " + cls, text: qt }))),
+      rec && aberta ? h("a", { class: "ct-wa", target: "_blank", rel: "noopener noreferrer", "aria-label": "Cobrar pelo WhatsApp", href: `https://wa.me/${c.cliente_whatsapp ? "55" + c.cliente_whatsapp : ""}?text=${encodeURIComponent(texto)}` }, ic("chat")) : null);
+  };
+  const grupo = (tit, itens) => itens.length ? [h("div", { class: "ct-grupo", text: `${tit} · ${itens.length}` }), h("div", { class: "ct-lista" }, itens.map(linha))] : [];
+  if (f.sit === "aberta") {
+    const at = r.filter(c => c.vencimento < hoje), sem = r.filter(c => c.vencimento >= hoje && dias(c.vencimento) <= 7), dep = r.filter(c => dias(c.vencimento) > 7);
+    lista.replaceChildren(...grupo("Atrasadas", at), ...grupo("Nos próximos 7 dias", sem), ...grupo("Mais para frente", dep));
+  } else lista.replaceChildren(h("div", { class: "ct-lista" }, r.map(linha)));
 }
 function detalheConta(cx, c) {
   const { h, api, aviso, folha, campo, val, enviar, ic, eu } = cx;
@@ -140,7 +163,7 @@ function detalheConta(cx, c) {
     corpo.append(x);
   } else if (c.status === "paga" && rec) {
     corpo.append(wa(`Recibo: recebi${c.cliente_nome ? " de " + c.cliente_nome : ""} o valor de ${formatarReais(c.valor_centavos)} referente a "${c.descricao}", em ${dBr(c.pago_em)}. Obrigado! — ${eu.negocio.nome}`, "Enviar recibo pelo WhatsApp"));
-    corpo.append(h("p", { class: "muted", text: "Para desfazer um recebimento, estorne o lançamento na aba Caixa: a conta volta a ficar em aberto." }));
+    corpo.append(h("p", { class: "muted", text: "Para desfazer um recebimento, estorne o lançamento na aba Extrato: a conta volta a ficar em aberto." }));
   }
 }
 
@@ -212,12 +235,10 @@ async function relatorio(cx, f, corpo) {
   corpo.replaceChildren(h("div", { class: "grade2" }, h("div", { class: "campo" }, h("label", { for: "rl-de", text: "De" }), de), h("div", { class: "campo" }, h("label", { for: "rl-ate", text: "Até" }), ate)), ir, sai);
   let r;
   try { r = await api(`/financeiro/relatorio?de=${f.de}&ate=${f.ate}`); } catch (e) { return sai.replaceChildren(h("div", { class: "erro", text: e.message })); }
+  const nomeCsv = `caixa-${f.de}-a-${f.ate}.csv`;
+  const pegarCsv = async () => { const resp = await fetch(`/api/financeiro/csv?de=${f.de}&ate=${f.ate}`, { credentials: "same-origin" }); if (!resp.ok) throw new Error("Não consegui gerar a planilha."); return resp.blob(); };
   const baixar = async () => {
-    try {
-      const resp = await fetch(`/api/financeiro/csv?de=${f.de}&ate=${f.ate}`, { credentials: "same-origin" });
-      if (!resp.ok) throw new Error("Não consegui gerar a planilha.");
-      const a = h("a", { href: URL.createObjectURL(await resp.blob()), download: `caixa-${f.de}-a-${f.ate}.csv` }); document.body.append(a); a.click(); a.remove();
-    } catch (e) { aviso(e.message); }
+    try { const a = h("a", { href: URL.createObjectURL(await pegarCsv()), download: nomeCsv }); document.body.append(a); a.click(); a.remove(); } catch (e) { aviso(e.message); }
   };
   const totalSai = r.por_categoria.reduce((x, c) => x + c.saidas_centavos, 0);
   sai.replaceChildren(...[
@@ -226,5 +247,40 @@ async function relatorio(cx, f, corpo) {
     r.por_categoria.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Por categoria" }), h("ul", { class: "oc-itens" }, r.por_categoria.map(c => h("li", {}, h("span", { text: c.categoria }),
       h("span", { class: "v", text: [c.entradas_centavos ? "+ " + formatarReais(c.entradas_centavos) : null, c.saidas_centavos ? "− " + formatarReais(c.saidas_centavos) + (totalSai ? ` (${Math.round(c.saidas_centavos * 100 / totalSai)} %)` : "") : null].filter(Boolean).join("  ") }))))) : null,
     r.por_forma.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Por forma de pagamento" }), h("ul", { class: "oc-itens" }, r.por_forma.map(x => h("li", {}, h("span", { text: FORMAS[x.forma] || x.forma }), h("span", { class: "v", text: [x.entradas_centavos ? "+ " + formatarReais(x.entradas_centavos) : null, x.saidas_centavos ? "− " + formatarReais(x.saidas_centavos) : null].filter(Boolean).join("  ") }))))) : null,
+    blocoContador(cx, r, f, pegarCsv, nomeCsv),
     h("div", { class: "acoes-rel" }, h("button", { class: "btn bloco", type: "button", onclick: baixar }, ic("doc"), "Baixar planilha (CSV)"), h("button", { class: "btn sec bloco", type: "button", text: "Imprimir / salvar em PDF", onclick: () => window.print() }))].filter(Boolean));
+}
+
+// ---------- enviar ao contador ----------
+const textoContador = (cx, r, f) => {
+  const R = formatarReais, linhas = [`Olá! Segue o resumo financeiro de ${cx.eu.negocio.nome}, de ${dBr(f.de)} a ${dBr(f.ate)}:`, "",
+    `Entradas: ${R(r.entradas_centavos)}`, `Saídas: ${R(r.saidas_centavos)}`, `Resultado: ${R(r.resultado_centavos)}`, `A receber no período: ${R(r.a_receber_no_periodo_centavos)}`, `A pagar no período: ${R(r.a_pagar_no_periodo_centavos)}`];
+  const sai = r.por_categoria.filter(c => c.saidas_centavos).slice(0, 6);
+  if (sai.length) linhas.push("", "Principais saídas:", ...sai.map(c => `- ${c.categoria}: ${R(c.saidas_centavos)}`));
+  linhas.push("", `${r.lancamentos} lançamento(s). A planilha com todos os lançamentos vai em anexo.`);
+  return linhas.join("\n");
+};
+function blocoContador(cx, r, f, pegarCsv, nomeCsv) {
+  const { h, api, aviso, ic, campo, val, enviar, eu } = cx, p = eu.parametros, tem = p.contador_email || p.contador_whatsapp;
+  const erro = h("div", { class: "erro", role: "alert", hidden: true }), msg = textoContador(cx, r, f), assunto = `Resumo financeiro ${dBr(f.de)} a ${dBr(f.ate)} - ${eu.negocio.nome}`;
+  const dados = h("form", { class: "form", novalidate: true }, h("p", { class: "muted", text: "Salve uma vez e o envio fica a um toque." }),
+    campo("Nome do contador ou escritório", "ct-nome", { maxlength: 80, value: p.contador_nome || "" }),
+    h("div", { class: "grade2" }, campo("E-mail", "ct-email", { type: "email", inputmode: "email", value: p.contador_email || "", placeholder: "contador@exemplo.com" }), campo("WhatsApp", "ct-wa", { inputmode: "tel", value: p.contador_whatsapp || "", placeholder: "(11) 91234-5678" })), erro);
+  const salvar = h("button", { class: "btn bloco", type: "submit", text: "Salvar contato do contador" }); dados.append(salvar);
+  dados.addEventListener("submit", ev => { ev.preventDefault(); enviar(salvar, erro, async () => {
+    await api("/parametros/contador", "PUT", { nome: val("ct-nome"), email: val("ct-email"), whatsapp: val("ct-wa") });
+    Object.assign(eu.parametros, { contador_nome: val("ct-nome"), contador_email: val("ct-email").trim().toLowerCase(), contador_whatsapp: val("ct-wa").replace(/\D/g, "") }); aviso("Contato salvo."); cx.recarregarAba(); }); });
+  const compartilhar = async () => {
+    try {
+      const arq = new File([await pegarCsv()], nomeCsv, { type: "text/csv" });
+      if (navigator.canShare?.({ files: [arq] })) { await navigator.share({ files: [arq], title: assunto, text: msg }); return; }
+      aviso("Este aparelho não compartilha arquivo. Use o e-mail ou o WhatsApp abaixo e anexe a planilha baixada.");
+    } catch (e) { if (e.name !== "AbortError") aviso("Não consegui compartilhar: " + e.message); }
+  };
+  const wa = h("a", { class: "btn sec bloco", target: "_blank", rel: "noopener noreferrer", href: `https://wa.me/${p.contador_whatsapp ? "55" + p.contador_whatsapp : ""}?text=${encodeURIComponent(msg)}` }, ic("chat"), "Resumo por WhatsApp");
+  const mail = h("a", { class: "btn sec bloco", href: `mailto:${p.contador_email || ""}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(msg)}` }, ic("doc"), "Resumo por e-mail");
+  return h("section", { class: "card ct-card" }, h("div", { class: "oc-sub", text: "Enviar para o contador" }),
+    h("p", { class: "muted", text: tem ? `Para ${p.contador_nome || "o seu contador"}: resumo do período e planilha com todos os lançamentos.` : "Cadastre o contato do seu contador para enviar o resumo e a planilha do período." }),
+    tem ? h("div", { class: "form" }, h("button", { class: "btn bloco", type: "button", onclick: compartilhar }, ic("doc"), "Enviar resumo + planilha"), p.contador_whatsapp ? wa : null, p.contador_email ? mail : null) : null,
+    h("details", { class: "at-mais", open: !tem }, h("summary", { text: tem ? "Alterar contato do contador" : "Contato do contador" }), dados));
 }

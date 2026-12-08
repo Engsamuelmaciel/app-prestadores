@@ -118,7 +118,7 @@ async function redefinir(req, env) {
 // ---- rotas do prestador (sempre filtradas por negocio_id da sessão) ----
 async function eu(db, s) {
   const n = await db.prepare("SELECT nome, status, fim_teste FROM negocios WHERE id=?").bind(s.negocio_id).first();
-  const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado, formas_pagamento, parcelas_max FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
+  const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado, formas_pagamento, parcelas_max, contador_nome, contador_email, contador_whatsapp FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
   const ped = await db.prepare("SELECT COUNT(*) n FROM pedidos_orcamento WHERE negocio_id=? AND status='novo'").bind(s.negocio_id).first();
   const v = await db.prepare("SELECT publicado FROM vitrines WHERE negocio_id=?").bind(s.negocio_id).first();
   return json({ email: s.email, negocio: { ...n, pagina_publicada: !!v?.publicado }, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
@@ -130,6 +130,11 @@ async function salvarPagamento(req, db, s) {                                    
   if (!f.length || f.some(x => !FORMAS_ACEITAS.includes(x))) throw new HttpError("Escolha pelo menos uma forma de pagamento.");
   const par = inteiro(b.parcelas_max ?? 1, 1, 12, "Parcelas");
   await db.prepare("UPDATE parametros SET formas_pagamento=?, parcelas_max=? WHERE negocio_id=?").bind(FORMAS_ACEITAS.filter(x => f.includes(x)).join(","), par, s.negocio_id).run();
+  return json({ ok: true });
+}
+async function salvarContador(req, db, s) {                                           // contato do contador (e-mail e/ou WhatsApp)
+  const b = await lerJson(req), em = String(b.email ?? "").trim() ? email(b.email) : "", wa = whatsapp(b.whatsapp);
+  await db.prepare("UPDATE parametros SET contador_nome=?, contador_email=?, contador_whatsapp=? WHERE negocio_id=?").bind(texto(b.nome, 80, false, "Nome"), em, wa, s.negocio_id).run();
   return json({ ok: true });
 }
 async function salvarParametros(req, db, s) {
@@ -273,6 +278,7 @@ export default {
         return json({ ok: true }, 200, { "Set-Cookie": cookieSessao("", 0) });
       }
       if (p === "/api/eu" && req.method === "GET") return await eu(db, s);
+      if (p === "/api/parametros/contador" && req.method === "PUT") return await salvarContador(req, db, s);
       if (p === "/api/parametros/pagamento" && req.method === "PUT") return await salvarPagamento(req, db, s);
       if (p === "/api/parametros" && req.method === "PUT") return await salvarParametros(req, db, s);
       let m;

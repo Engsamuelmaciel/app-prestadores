@@ -90,7 +90,7 @@ test("parâmetros: valida e exige imposto + margem < 100 %", async () => {
   const ok = { ganho_mensal_centavos: 500000, horas_mes: 100, imposto_bp: 600, margem_bp: 2000 };
   assert.equal((await put(a, "/api/parametros", ok, s)).status, 200);
   const eu = await a.chamar("/api/eu", { sessao: s });
-  assert.deepEqual(eu.dados.parametros, { ...ok, configurado: 1, formas_pagamento: "pix,dinheiro,cartao", parcelas_max: 1 });
+  assert.deepEqual(eu.dados.parametros, { ...ok, configurado: 1, formas_pagamento: "pix,dinheiro,cartao", parcelas_max: 1, contador_nome: "", contador_email: "", contador_whatsapp: "" });
   for (const ruim of [{ imposto_bp: 6000, margem_bp: 4000 }, { horas_mes: 0 }, { horas_mes: 745 }, { ganho_mensal_centavos: -1 }, { ganho_mensal_centavos: 10.5 }, { imposto_bp: -1 }])
     assert.equal((await put(a, "/api/parametros", { ...ok, ...ruim }, s)).status, 400, JSON.stringify(ruim));
 });
@@ -163,4 +163,15 @@ test("erros internos não vazam detalhes", async () => {
   a.db.raw.exec("DROP TABLE clientes");
   const r = await a.chamar("/api/clientes", { sessao: s });
   assert.equal(r.status, 500); assert.equal(r.dados.erro, "Algo deu errado. Tente de novo.");
+});
+
+test("contador: salva contato, valida e-mail e whatsapp", async () => {
+  const a = ambiente();
+  const r = await post(a, "/api/cadastro", { email: "c@teste.com", senha: SENHA, nome_negocio: "C" });
+  const s = { cookie: r.cookie, csrf: r.dados.csrf };
+  assert.equal((await put(a, "/api/parametros/contador", { nome: "Contabilidade Fictícia", email: "contador@exemplo.com", whatsapp: "(11) 91234-5678" }, s)).status, 200);
+  const p = (await a.chamar("/api/eu", { sessao: s })).dados.parametros;
+  assert.equal(p.contador_email, "contador@exemplo.com"); assert.equal(p.contador_whatsapp, "11912345678");
+  assert.equal((await put(a, "/api/parametros/contador", { nome: "X", email: "sem-arroba", whatsapp: "" }, s)).status, 400);
+  assert.equal((await put(a, "/api/parametros/contador", { nome: "X", email: "", whatsapp: "123" }, s)).status, 400);
 });

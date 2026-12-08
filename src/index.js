@@ -5,7 +5,7 @@ import { rotasAgenda } from "./agenda.js";
 import { rotasFinanceiro } from "./financeiro.js";
 import { rotasRecebimento, lerRecebimento } from "./recebimento.js";
 import { rotasOrcamentos, orcamentoPublico, responderPublico } from "./orcamentos.js";
-import { rotasImagens, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
+import { rotasImagens, rotasFotosServico, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais, hojeBR } from "./util.js";
 
 const SESSAO_S = 7 * 86400, JANELA_S = 15 * 60, MAX_TENTATIVAS = 5, RECUPERACAO_S = 30 * 60;
@@ -288,6 +288,7 @@ export default {
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
       if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
       if (p.startsWith("/api/orcamentos")) return await rotasOrcamentos(req, db, s, p, url);
+      if (/^\/api\/servicos\/(fotos\/|[0-9a-f-]{36}\/fotos$)/.test(p)) return await rotasFotosServico(req, env, s, p, url);
       if (p === "/api/servicos" || p.startsWith("/api/servicos/")) return await rotasServicos(req, db, s, p, url);
       if (p === "/api/inicio" && req.method === "GET") return await rotaInicio(db, s);
       if (p === "/api/agenda" || p.startsWith("/api/agenda/")) return await rotasAgenda(req, db, s, p, url);

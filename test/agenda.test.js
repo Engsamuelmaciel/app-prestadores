@@ -53,3 +53,17 @@ test("agenda: bloqueio, cliente e orçamento do próprio negócio, isolamento", 
   assert.equal((await post(a, B, `/api/agenda/${e.dados.id}/status`, { status: "concluido" })).status, 404);
   assert.deepEqual(await lista(a, B, hoje(1), hoje(1)), []);
 });
+
+test("agenda: repetir cria a série, mensal respeita o dia, cancelar série só mexe nos próximos agendados", async () => {
+  const a = ambiente(), s = await a.criarConta("rec@teste.com");
+  const d0 = new Date(Date.now() - 3 * 3600e3 + 2 * 864e5).toISOString().slice(0, 10);
+  const r = await a.chamar("/api/agenda", { metodo: "POST", sessao: s, corpo: { tipo: "servico", titulo: "Limpeza", data: d0, hora: "09:00", duracao_min: 60, repetir: { frequencia: "semanal", vezes: 4 } } });
+  assert.equal(r.status, 201); assert.equal(r.dados.criados, 4); assert.ok(r.dados.grupo_id);
+  const ate = new Date(Date.parse(d0 + "T00:00:00Z") + 40 * 864e5).toISOString().slice(0, 10);
+  const lista = (await a.chamar(`/api/agenda?de=${d0}&ate=${ate}`, { sessao: s })).dados.itens; assert.equal(lista.length, 4);
+  assert.deepEqual(lista.map(x => (Date.parse(x.data) - Date.parse(lista[0].data)) / 864e5), [0, 7, 14, 21]);
+  assert.equal((await a.chamar("/api/agenda", { metodo: "POST", sessao: s, corpo: { tipo: "servico", titulo: "X", data: d0, hora: "15:00", duracao_min: 60, repetir: { frequencia: "semanal", vezes: 1 } } })).status, 400);
+  const terceiro = lista[2];
+  const c = await a.chamar(`/api/agenda/${terceiro.id}/serie`, { metodo: "POST", sessao: s, corpo: { motivo: "Cliente parou" } }); assert.equal(c.dados.cancelados, 2);
+  const depois = (await a.chamar(`/api/agenda?de=${d0}&ate=${ate}`, { sessao: s })).dados.itens; assert.deepEqual(depois.map(x => x.status), ["agendado", "agendado", "cancelado", "cancelado"]);
+});

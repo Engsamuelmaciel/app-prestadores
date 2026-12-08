@@ -467,3 +467,12 @@ main > * { min-width: 0; }
 .mei-nivel.w90 { width: 90%; }
 .mei-nivel.w95 { width: 95%; }
 .mei-nivel.w100 { width: 100%; }
+
+/* ---- fotos do serviço ---- */
+.ft-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0; }
+.ft-grade:empty { display: none; }
+.ft-item { position: relative; padding: 0; border: 0; border-radius: 12px; overflow: hidden; aspect-ratio: 1; background: #e3e9e7; cursor: pointer; }
+.ft-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ft-sel { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: .7rem; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); text-align: left; }
+.ft-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.ft-grande { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #e3e9e7; }

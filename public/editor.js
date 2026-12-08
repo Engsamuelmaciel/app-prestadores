@@ -180,6 +180,17 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
   const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const ROT = { novo: "Novo", visto: "Visto", convertido: "Virou cliente", descartado: "Descartado" };
   let soNovos = true;
+  function registrarManual(depois) {
+    const erro = h("div", { class: "erro", role: "alert", hidden: true });
+    const inp = (id, rot, p = {}) => h("div", { class: "campo" }, h("label", { for: id, text: rot }), p.area ? h("textarea", { id, class: "entrada", rows: 4, maxlength: 1000, placeholder: p.ph }) : h("input", { id, class: "entrada", maxlength: 80, placeholder: p.ph, inputmode: p.im }));
+    const ok = h("button", { class: "btn bloco", type: "submit", text: "Registrar pedido" });
+    const f = h("form", { class: "form", novalidate: true }, h("p", { class: "muted", text: "Chegou um pedido pelo WhatsApp ou telefone? Registre aqui para acompanhar e virar orçamento." }),
+      inp("pm-nome", "Nome do cliente"), inp("pm-zap", "WhatsApp (com DDD)", { im: "tel", ph: "(11) 91234-5678" }), inp("pm-desc", "O que ele pediu", { area: true, ph: "Cole a mensagem do cliente ou resuma o pedido" }), erro, ok);
+    const d = folha("Pedido do WhatsApp", f);
+    f.addEventListener("submit", async (ev) => { ev.preventDefault(); ok.disabled = true; erro.hidden = true;
+      try { await api("/pedidos", "POST", { nome: f.querySelector("#pm-nome").value, whatsapp: f.querySelector("#pm-zap").value, descricao: f.querySelector("#pm-desc").value }); d.close(); aviso("Pedido registrado."); soNovos = false; await depois(); }
+      catch (e) { erro.textContent = e.message; erro.hidden = false; } finally { ok.disabled = false; } });
+  }
   function painelPedidos() {
     const caixa = h("div", { class: "pg-painel" }, h("div", { class: "esq" }));
     const carregar = async () => {
@@ -187,6 +198,7 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
       setPedidosNovos(d.novos); pedidosNovos = d.novos; desenharAbas();
       const mudar = async (id, st) => { try { await api("/pedidos/" + id, "PUT", { status: st }); await carregar(); } catch (e) { aviso(e.message); } };
       caixa.replaceChildren(
+        h("button", { class: "btn bloco", type: "button", onclick: () => registrarManual(carregar) }, ic("plus"), "Registrar pedido do WhatsApp"),
         h("div", { class: "pg-opcoes" }, [[true, "Novos"], [false, "Todos"]].map(([v, n]) => h("button", { class: "btn sec pg-opcao", type: "button", "aria-pressed": soNovos === v ? "true" : "false", onclick: () => { soNovos = v; carregar(); } }, n))),
         ...(d.itens.length ? d.itens.map((p) => h("article", { class: "card pg-pedido" },
           h("div", { class: "pg-linha" }, h("strong", { text: p.nome }), h("span", { class: "muted", text: `${quando(p.criado_em)} · ${ROT[p.status]}` })),

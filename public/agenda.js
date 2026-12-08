@@ -133,6 +133,7 @@ function detalhe(cx, e, recarregar) {
     if (!bloq && !e.servico_id) corpo.append(btn("Serviço concluído", async () => { await mudar("concluido"); if (e.valor_centavos) return recebimento(); fimOk("Marcado como concluído."); }, "btn sec bloco"), btn("Cliente faltou", async () => { await mudar("faltou"); fimOk("Registrado: cliente faltou."); }));
     corpo.append(btn(bloq ? "Editar bloqueio" : "Editar / remarcar", async () => { d.close(); formEvento(cx, e, recarregar); }));
     corpo.append(campo(bloq ? "Remover bloqueio (motivo)" : "Cancelar (motivo)", "ag-mot", { maxlength: 200 }), erro, btn(bloq ? "Remover bloqueio" : "Cancelar compromisso", async () => { await mudar("cancelado", val("ag-mot")); fimOk(bloq ? "Bloqueio removido." : "Compromisso cancelado."); }, "btn perigo bloco"));
+    if (e.grupo_id) corpo.append(btn("Cancelar este e os próximos da série", async () => { const r = await api(`/agenda/${e.id}/serie`, "POST", { motivo: val("ag-mot") || "Série encerrada" }); fimOk(`${r.cancelados} compromisso(s) cancelado(s).`); }, "btn sec bloco"));
   } else corpo.append(erro, btn("Reabrir (voltar para agendado)", async () => { await mudar("agendado"); fimOk("Compromisso reaberto."); }));
   function recebimento() {
     corpo.replaceChildren(h("p", { class: "selo", text: "Serviço concluído" }), h("p", { text: `Registrar o recebimento de ${formatarReais(e.valor_centavos)} no caixa?` }),
@@ -169,6 +170,9 @@ export function formEvento(cx, base = {}, recarregar) {
     h("div", { class: "grade2" }, campo("Data", "g-data", { type: "date", value: base.data || hojeBr() }), campo("Horário", "g-hora", { type: "time", step: "300", value: base.hora || "09:00" })),
     h("div", { class: bloq ? "" : "grade2" }, h("div", { class: "campo" }, h("label", { for: "g-dur", text: "Duração" }), durSel),
       bloq ? null : campo("Valor combinado", "g-valor", { inputmode: "decimal", prefixo: "R$", value: base.valor_centavos ? reaisParaCampo(base.valor_centavos) : "", placeholder: "0,00" })),
+    edit || bloq ? null : h("div", { class: "grade2" }, h("div", { class: "campo" }, h("label", { for: "g-rep", text: "Repetir" }), h("select", { id: "g-rep", class: "entrada" }, [["", "Não repetir"], ["semanal", "Toda semana"], ["quinzenal", "A cada 2 semanas"], ["mensal", "Todo mês"]].map(([v, t]) => h("option", { value: v, text: t })))),
+      campo("Quantas vezes", "g-vezes", { inputmode: "numeric", value: 4, maxlength: 2 })),
+    edit || bloq ? null : h("label", { class: "rc-sw", id: "g-cob-l", hidden: true }, h("input", { type: "checkbox", id: "g-cob" }), h("span", { text: "Criar também a cobrança de cada mês" })),
     maisBtn, mais);
   const ok = h("button", { class: "btn bloco", type: "submit", text: edit ? "Salvar alterações" : bloq ? "Bloquear horário" : "Marcar" });
   fm.append(...[conf, erro, ok]);
@@ -179,7 +183,10 @@ export function formEvento(cx, base = {}, recarregar) {
     const v = bloq || !val("g-valor").trim() ? 0 : paraCentavos(val("g-valor")); if (v == null) throw new Error("Valor: use um número como 150,00.");
     const corpo = { tipo: base.tipo || "servico", titulo: val("g-tit"), data: val("g-data"), hora: val("g-hora"), duracao_min: Number(val("g-dur")), ignorar_conflito: ignorar || undefined };
     if (!bloq) Object.assign(corpo, { cliente_id: val("g-cli") || undefined, cliente_nome: val("g-cli") ? undefined : base.cliente_nome, cliente_whatsapp: val("g-cli") ? undefined : base.cliente_whatsapp, orcamento_id: base.orcamento_id || undefined, local: val("g-loc"), observacoes: val("g-obs"), valor_centavos: v });
-    try { await api(edit ? "/agenda/" + base.id : "/agenda", edit ? "PUT" : "POST", corpo); }
+    const rep = !edit && !bloq && val("g-rep") ? val("g-rep") : "", vezes = Number(val("g-vezes"));
+    if (rep) { if (!Number.isInteger(vezes) || vezes < 2 || vezes > 12) throw new Error("Quantas vezes: de 2 a 12."); corpo.repetir = { frequencia: rep, vezes }; }
+    try { await api(edit ? "/agenda/" + base.id : "/agenda", edit ? "PUT" : "POST", corpo);
+      if (rep === "mensal" && document.getElementById("g-cob")?.checked && v > 0) await api("/contas", "POST", { tipo: "receber", descricao: corpo.titulo, valor_centavos: v * vezes, parcelas: vezes, vencimento: corpo.data, cliente_id: corpo.cliente_id, categoria: "" }).catch(() => aviso("Os compromissos foram marcados, mas não consegui criar a cobrança. Crie em Financeiro › Contas.")); }
     catch (x) {
       if (!x.dados?.conflitos) throw x;
       const c = x.dados.conflitos[0];
@@ -187,6 +194,8 @@ export function formEvento(cx, base = {}, recarregar) {
     }
     d.close(); (recarregar || cx.fin?.recarregar)?.(); cx.estado.ag && (cx.estado.ag.dia = corpo.data, cx.estado.ag.vista = "dia"); cx.irPara("agenda"); aviso(edit ? "Compromisso salvo." : "Marcado na agenda.");
   };
+  const mostraCob = () => { const l = document.getElementById("g-cob-l"); if (l) l.hidden = !(val("g-rep") === "mensal" && val("g-valor").trim()); };
+  fm.addEventListener("input", mostraCob); fm.addEventListener("change", mostraCob);
   fm.addEventListener("submit", ev => { ev.preventDefault(); conf.hidden = true; enviar(ok, erro, () => enviarForm(false)); });
   (pick || document.getElementById("g-tit")).focus();
 }

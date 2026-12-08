@@ -2,6 +2,7 @@
 import { paraCentavos, formatarReais, formatarPct, reaisParaCampo } from "/dinheiro.js";
 import { CATEGORIAS, FORMAS, dividirParcelas, somarMeses } from "/financeiro-modelo.js";
 import { lucro, deixouDeGanhar } from "/servico-modelo.js";
+import { prepararImagem } from "/imagem.js";
 
 const hojeBr = (d = 0) => new Date(Date.now() - 3 * 3600e3 + d * 86400e3).toISOString().slice(0, 10);
 const dBr = iso => iso.split("-").reverse().join("/");
@@ -210,7 +211,7 @@ export async function detalhe(cx, id, recarregar) {
     const gastos = s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Gastos deste atendimento" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null;
     const concluirBtn = btn("Concluir serviço", async () => { d.close(); concluir(cx, s, recarregar); }, s.status === "andamento" ? "btn bloco at-concluir" : "btn sec bloco");
     const mais = h("details", { class: "at-mais" }, h("summary", { text: "Mais opções" }), ...acoes.filter(a => a !== erro && !/Lançar custo|Iniciar serviço|Concluir serviço/.test(a.textContent || "") ));
-    corpo.replaceChildren(...[cabeca, tiles, rapidas, gastos, notas, concluirBtn, erro, mais].filter(Boolean));
+    corpo.replaceChildren(...[cabeca, tiles, rapidas, gastos, blocoFotos(cx, s), notas, concluirBtn, erro, mais].filter(Boolean));
     return;
   }
   const pedirAvaliacao = s => {
@@ -232,11 +233,30 @@ export async function detalhe(cx, id, recarregar) {
     const deixou = conc && s.deixou_de_ganhar?.total ? h("details", { class: "at-mais" }, h("summary", { text: `Quanto deixou de ganhar: ${reais(s.deixou_de_ganhar.total)}` }), blocoDeixou(h, s.deixou_de_ganhar)) : null;
     const gastosF = s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Gastos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null;
     const rapidasF = conc ? h("div", { class: "form" }, btn("Emitir comprovante", async () => { d.close(); comprovante(cx, s); }, "btn bloco at-gasto"), btn("Quanto rendeu a minha hora?", async () => { d.close(); cx.horaDoServico({ titulo: s.titulo, valor_centavos: s.valor_final_centavos, custos_centavos: s.custos_reais_centavos }, async r => { await recarregar?.(); aviso(`Sua hora agora vale ${reais(r.valorHoraC)}.`); }); }, "btn sec bloco"), pedirAvaliacao(s)) : null;
-    corpo.replaceChildren(...[cab, tl, rapidasF, deixou, gastosF, contas, s.notas.length ? notas : null, erro].filter(Boolean));
+    corpo.replaceChildren(...[cab, tl, rapidasF, conc ? blocoFotos(cx, s) : null, deixou, gastosF, contas, s.notas.length ? notas : null, erro].filter(Boolean));
     return;
   }
   corpo.append(...topo, bloco, s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Custos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null, contas, ativo || s.notas.length ? notas : null, ...acoes);
   corpo.replaceChildren(...[...corpo.children].filter(Boolean));
+}
+// fotos do atendimento: privadas; o prestador escolhe quais mostrar na página
+function blocoFotos(cx, s) {
+  const { h, api, aviso, folha, ic } = cx, grade = h("div", { class: "ft-grade" }), caixa = h("section", { class: "card" });
+  const carregar = async () => {
+    let l; try { l = (await api(`/servicos/${s.id}/fotos`)).itens; } catch { return; }
+    grade.replaceChildren(...l.map(f => h("button", { class: "ft-item", type: "button", "aria-label": `Foto ${f.momento}`, onclick: () => abrir(f) }, h("img", { src: "/api/servicos/fotos/" + f.id, alt: "", loading: "lazy" }), h("span", { class: "ft-sel", text: f.momento + (f.na_pagina ? " · na página" : "") }))));
+  };
+  const abrir = f => {
+    const leg = h("input", { class: "entrada", maxlength: 80, placeholder: "Legenda (opcional)", "aria-label": "Legenda" }), erro = h("div", { class: "erro", role: "alert", hidden: true });
+    const b = h("button", { class: "btn bloco", type: "button", text: "Mostrar na minha página" });
+    b.addEventListener("click", async () => { b.disabled = true; erro.hidden = true; try { await api(`/servicos/fotos/${f.id}/pagina`, "POST", { legenda: leg.value }); d.close(); aviso("Foto adicionada ao rascunho da página. Publique em Mais › Minha página para aparecer."); carregar(); } catch (e) { erro.textContent = e.message; erro.hidden = false; b.disabled = false; } });
+    const d = folha(`Foto (${f.momento})`, h("div", { class: "form" }, h("img", { class: "ft-grande", src: "/api/servicos/fotos/" + f.id, alt: "Foto do serviço" }),
+      f.na_pagina ? h("p", { class: "muted", text: "Esta foto já foi para o rascunho da sua página." }) : [h("p", { class: "muted", text: "Fica só com você até escolher mostrar. Vai para o rascunho da página; publique para aparecer ao público." }), leg, erro, b]));
+  };
+  const add = momento => { const inp = h("input", { type: "file", accept: "image/*", hidden: true }); inp.addEventListener("change", async () => { const arq = inp.files[0]; inp.remove(); if (!arq) return;
+    try { await cx.enviarFoto(`/api/servicos/${s.id}/fotos?momento=${momento}`, await prepararImagem(arq)); aviso("Foto salva."); carregar(); } catch (e) { aviso(e.message); } }); document.body.append(inp); inp.click(); };
+  caixa.append(h("div", { class: "oc-sub", text: "Fotos do serviço" }), grade, h("div", { class: "ft-botoes" }, ...[["antes", "Antes"], ["durante", "Durante"], ["depois", "Depois"]].map(([m, t]) => h("button", { class: "btn sec mini", type: "button", onclick: () => add(m) }, ic("plus"), t))));
+  carregar(); return caixa;
 }
 function blocoDeixou(h, x) {
   const li = (t, v, dica) => v ? h("li", {}, h("div", {}, t, h("small", { text: dica })), h("span", { class: "v", text: reais(v) })) : null;

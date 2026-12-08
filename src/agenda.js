@@ -1,3 +1,4 @@
+import { somarMeses } from "../public/financeiro-modelo.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, hojeBR, dataIso } from "./util.js";
 
 const uuid = () => crypto.randomUUID();
@@ -45,12 +46,17 @@ export async function rotasAgenda(req, db, s, p, url) {
     const b = await lerJson(req), d = await dadosEvento(db, neg, b);
     const cf = b.ignorar_conflito ? [] : await conflitos(db, neg, d);
     if (cf.length) return json({ erro: "Já existe compromisso nesse horário.", conflitos: cf }, 409);
-    const id = uuid();
-    await db.prepare("INSERT INTO agenda_eventos(id,negocio_id,tipo,titulo,cliente_id,cliente_nome,cliente_whatsapp,orcamento_id,data,hora,duracao_min,local,observacoes,valor_centavos) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(id, neg, d.tipo, d.titulo, d.cli.id, d.cli.nome, d.cli.whatsapp, d.orc, d.data, d.hora, d.dur, d.local, d.obs, d.valor).run();
-    return json({ ok: true, id }, 201);
+    const rep = b.repetir && d.tipo === "servico" ? { f: String(b.repetir.frequencia), n: inteiro(b.repetir.vezes, 2, 12, "Quantas vezes") } : null;
+    if (rep && !["semanal", "quinzenal", "mensal"].includes(rep.f)) throw new HttpError("Repetição inválida.");
+    const datas = rep ? Array.from({ length: rep.n }, (_, i) => rep.f === "mensal" ? somarMeses(d.data, i) : new Date(Date.parse(d.data + "T00:00:00Z") + i * (rep.f === "semanal" ? 7 : 14) * 864e5).toISOString().slice(0, 10)) : [d.data];
+    if (rep) for (const x of datas.slice(1)) await dadosEvento(db, neg, { ...b, data: x });          // valida cada data (intervalo permitido)
+    if (rep && !b.ignorar_conflito) { for (const x of datas.slice(1)) { const c2 = await conflitos(db, neg, { ...d, data: x }); if (c2.length) return json({ erro: `Já existe compromisso em ${x.split("-").reverse().join("/")} nesse horário.`, conflitos: c2 }, 409); } }
+    const grupo = rep ? uuid() : null, ids = datas.map(() => uuid());
+    await db.batch(datas.map((x, i) => db.prepare("INSERT INTO agenda_eventos(id,negocio_id,tipo,titulo,cliente_id,cliente_nome,cliente_whatsapp,orcamento_id,data,hora,duracao_min,local,observacoes,valor_centavos,grupo_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(ids[i], neg, d.tipo, d.titulo, d.cli.id, d.cli.nome, d.cli.whatsapp, i ? null : d.orc, x, d.hora, d.dur, d.local, d.obs, d.valor, grupo)));
+    return json({ ok: true, id: ids[0], criados: ids.length, grupo_id: grupo }, 201);
   }
-  const m = /^\/api\/agenda\/([0-9a-f-]{36})(?:\/(status))?$/.exec(p);
+  const m = /^\/api\/agenda\/([0-9a-f-]{36})(?:\/(status|serie))?$/.exec(p);
   if (!m) throw new HttpError("Não encontrado.", 404);
   const e = await db.prepare("SELECT * FROM agenda_eventos WHERE id=? AND negocio_id=?").bind(m[1], neg).first();
   if (!e) throw new HttpError("Compromisso não encontrado.", 404);
@@ -63,6 +69,12 @@ export async function rotasAgenda(req, db, s, p, url) {
     await db.prepare("UPDATE agenda_eventos SET titulo=?,cliente_id=?,cliente_nome=?,cliente_whatsapp=?,orcamento_id=?,data=?,hora=?,duracao_min=?,local=?,observacoes=?,valor_centavos=?,atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND negocio_id=? AND status='agendado'")
       .bind(d.titulo, d.cli.id, d.cli.nome, d.cli.whatsapp, d.orc, d.data, d.hora, d.dur, d.local, d.obs, d.valor, e.id, neg).run();
     return json({ ok: true });
+  }
+  if (m[2] === "serie" && req.method === "POST") {                       // cancela este e os próximos da série (só os ainda agendados)
+    if (!e.grupo_id) throw new HttpError("Este compromisso não faz parte de uma série.", 409);
+    const motivo = texto((await lerJson(req)).motivo, 200, true, "Motivo");
+    const r = await db.prepare("UPDATE agenda_eventos SET status='cancelado',motivo=?,atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE negocio_id=? AND grupo_id=? AND status='agendado' AND (data>? OR (data=? AND hora>=?))").bind(motivo, neg, e.grupo_id, e.data, e.data, e.hora).run();
+    return json({ ok: true, cancelados: r.meta?.changes || 0 });
   }
   if (m[2] === "status" && req.method === "POST") {
     const b = await lerJson(req), novo = b.status;

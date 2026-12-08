@@ -312,6 +312,9 @@ function ctxOrc() {
   cx.descobrirHora = depois => import("/hora.js").then(m => m.descobrirHora(cx, depois || (async r => { await carregar(); aviso(`Sua hora agora vale ${formatarReais(r.valorHoraC)}.`); })));
   cx.horaDoServico = (pre, depois) => import("/hora.js").then(m => m.horaDoServicoForm(cx, pre, depois || (async r => { await carregar(); aviso(`Sua hora agora vale ${formatarReais(r.valorHoraC)}.`); })));
   cx.textoPix = v => estado.eu.recebimento?.pix_chave ? import("/recebimento.js").then(m => m.textoPix(cx, v)) : Promise.resolve("");
+  cx.enviarFoto = async (caminho, blob) => {
+    let r; try { r = await fetch(caminho, { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type, "x-csrf": csrf }, body: blob }); } catch { throw new Error("Sem internet. Confira a conexão e tente de novo."); }
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || "Não consegui enviar a foto."); return d; };
   cx.falar = () => import("/voz.js").then(m => m.lancarFalando(cx));
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));

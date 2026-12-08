@@ -1,5 +1,6 @@
 import { json, HttpError, lerJson, texto, whatsapp, token } from "./util.js";
 import { limparImagem } from "./imagem.js";
+import { sanear, MAX_BLOCOS } from "../public/vitrine-modelo.js";
 
 const MAX_PAGINA = 5 * 1024 * 1024, MAX_PEDIDO = 3 * 1024 * 1024, QUOTA_PAGINA = 60;
 const ID = /^[a-f0-9]{32}$/;
@@ -94,6 +95,54 @@ export async function converterEmCliente(db, neg, ped) {
   return cid;
 }
 
+// ---- fotos do serviço (privadas; só vão para a página se o prestador escolher) ----
+const FOTOS_POR_SERVICO = 40;
+export async function rotasFotosServico(req, env, s, p, url) {
+  const db = env.DB, neg = s.negocio_id; let m;
+  if ((m = /^\/api\/servicos\/([0-9a-f-]{36})\/fotos$/.exec(p))) {
+    const sv = await db.prepare("SELECT id FROM servicos WHERE id=? AND negocio_id=?").bind(m[1], neg).first();
+    if (!sv) throw new HttpError("Serviço não encontrado.", 404);
+    if (req.method === "GET") {
+      const r = await db.prepare("SELECT id,momento,copia_id,criado_em FROM imagens WHERE negocio_id=? AND uso='servico' AND servico_id=? ORDER BY criado_em").bind(neg, sv.id).all();
+      return json({ itens: r.results.map(x => ({ id: x.id, momento: x.momento, na_pagina: !!x.copia_id })) });
+    }
+    if (req.method === "POST") {
+      const momento = url.searchParams.get("momento"); if (!["antes", "durante", "depois"].includes(momento)) throw new HttpError("Diga se a foto é antes, durante ou depois.");
+      const n = await db.prepare("SELECT COUNT(*) n FROM imagens WHERE negocio_id=? AND uso='servico' AND servico_id=?").bind(neg, sv.id).first();
+      if (n.n >= FOTOS_POR_SERVICO) throw new HttpError(`Limite de ${FOTOS_POR_SERVICO} fotos por serviço.`, 409);
+      const img = await receber(req, MAX_PAGINA), id = await guardar(env, neg, "servico", img);
+      await db.prepare("UPDATE imagens SET servico_id=?, momento=? WHERE id=? AND negocio_id=?").bind(sv.id, momento, id, neg).run();
+      return json({ ok: true, id }, 201);
+    }
+  }
+  if ((m = /^\/api\/servicos\/fotos\/([a-f0-9]{32})$/.exec(p)) && req.method === "GET") {
+    const r = await db.prepare("SELECT tipo FROM imagens WHERE id=? AND negocio_id=? AND uso='servico'").bind(m[1], neg).first();
+    if (!r) throw new HttpError("Imagem não encontrada.", 404);
+    return servir(env, neg, m[1], r.tipo, true);
+  }
+  if ((m = /^\/api\/servicos\/fotos\/([a-f0-9]{32})\/pagina$/.exec(p)) && req.method === "POST") {
+    const f = await db.prepare("SELECT * FROM imagens WHERE id=? AND negocio_id=? AND uso='servico'").bind(m[1], neg).first();
+    if (!f) throw new HttpError("Imagem não encontrada.", 404);
+    if (f.copia_id) throw new HttpError("Esta foto já está na sua página.", 409);
+    const legenda = texto((await lerJson(req)).legenda, 80, false, "Legenda");
+    const v = await db.prepare("SELECT rascunho FROM vitrines WHERE negocio_id=?").bind(neg).first();
+    if (!v) throw new HttpError("Crie a sua página primeiro (Mais › Minha página).", 409);
+    const cfg = JSON.parse(v.rascunho); let gal = cfg.blocos.find(b => b.tipo === "galeria");
+    if (!gal) { if (cfg.blocos.length >= MAX_BLOCOS) throw new HttpError("A página já tem o máximo de blocos."); gal = { tipo: "galeria", titulo: "Trabalhos realizados", itens: [] }; const i = cfg.blocos.findIndex(b => b.tipo === "pedido"); cfg.blocos.splice(i < 0 ? cfg.blocos.length : i, 0, gal); }
+    if ((gal.itens || []).length >= 12) throw new HttpError("A galeria da página já tem 12 fotos. Remova alguma no editor da página.", 409);
+    const cp = await env.FOTOS.get(`${neg}/${f.id}`); if (!cp) throw new HttpError("Imagem não encontrada.", 404);
+    const bytes = new Uint8Array(await new Response(cp.body).arrayBuffer()), novo = token().slice(0, 32);
+    await env.FOTOS.put(`${neg}/${novo}`, bytes, { httpMetadata: { contentType: MIME[f.tipo] } });
+    await db.prepare("INSERT INTO imagens(id,negocio_id,uso,tipo,bytes) VALUES(?,?,'pagina',?,?)").bind(novo, neg, f.tipo, bytes.length).run();
+    (gal.itens ||= []).push({ imagem: novo, legenda });
+    let limpo; try { limpo = sanear(cfg); } catch (e) { throw new HttpError(e.message); }
+    await db.batch([db.prepare("UPDATE vitrines SET rascunho=?, atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE negocio_id=?").bind(JSON.stringify(limpo), neg),
+      db.prepare("UPDATE imagens SET copia_id=? WHERE id=? AND negocio_id=?").bind(novo, f.id, neg)]);
+    return json({ ok: true });
+  }
+  throw new HttpError("Não encontrado.", 404);
+}
+
 // ---- do prestador (sessão válida; tudo filtrado por negocio_id) ----
 export async function rotasImagens(req, env, s, p, url) {
   const db = env.DB, neg = s.negocio_id;
@@ -102,6 +151,13 @@ export async function rotasImagens(req, env, s, p, url) {
     if (n.n >= QUOTA_PAGINA) throw new HttpError("Limite de fotos da página atingido. Publique a página para liberar as que não usa mais.", 409);
     const img = await receber(req, MAX_PAGINA);
     return json({ ok: true, id: await guardar(env, neg, "pagina", img) }, 201);
+  }
+  if (p === "/api/pedidos" && req.method === "POST") {                  // pedido que chegou por fora (WhatsApp, telefone): o prestador registra
+    const b = await lerJson(req), nome = texto(b.nome, 80, true, "Nome"), zap = whatsapp(b.whatsapp), desc = texto(b.descricao, 1000, true, "O que o cliente pediu");
+    if (!zap) throw new HttpError("Informe o WhatsApp do cliente para poder responder.");
+    const id = uuid();
+    await db.prepare("INSERT INTO pedidos_orcamento(id,negocio_id,nome,whatsapp,descricao,status,chave) VALUES(?,?,?,?,?,'visto',?)").bind(id, neg, nome, zap, desc, "manual:" + id).run();
+    return json({ ok: true, id }, 201);
   }
   if (p === "/api/pedidos" && req.method === "GET") {
     const so = url.searchParams.get("status") === "novo";

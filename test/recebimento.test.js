@@ -44,3 +44,12 @@ test("orçamento público mostra como pagar só quando o prestador cadastrou", a
   const v = (await a.chamar("/api/o/" + await mk())).dados;
   assert.equal(v.pagamento.pix_chave, "ana@exemplo.com"); assert.ok(!("link_avaliacao" in v.pagamento) && !("mei_ativo" in v.pagamento));
 });
+
+test("pedido registrado à mão (WhatsApp) aparece na lista, exige nome, whatsapp e texto", async () => {
+  const a = ambiente(), s = await a.criarConta("pm@teste.com");
+  const post = c => a.chamar("/api/pedidos", { metodo: "POST", sessao: s, corpo: c });
+  assert.equal((await post({ nome: "Rita", whatsapp: "", descricao: "x" })).status, 400);
+  assert.equal((await post({ nome: "Rita", whatsapp: "(11) 91234-5678", descricao: "" })).status, 400);
+  assert.equal((await post({ nome: "Rita", whatsapp: "(11) 91234-5678", descricao: "Trocar chuveiro" })).status, 201);
+  const l = (await a.chamar("/api/pedidos", { sessao: s })).dados.itens; assert.equal(l.length, 1); assert.equal(l[0].status, "visto"); assert.equal(l[0].whatsapp, "11912345678");
+});

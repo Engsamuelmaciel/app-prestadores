@@ -132,6 +132,10 @@ function lancarCusto(cx, s, depois) {
     h("div", { class: "grade2" }, h("div", { class: "campo" }, h("label", { for: "lc-f", text: "Forma" }), h("select", { class: "entrada", id: "lc-f" }, Object.entries(FORMAS).map(([k, v]) => h("option", { value: k, text: v })))), campo("Data", "lc-data", { type: "date", value: hojeBr(), max: hojeBr() })), erro);
   const ok = h("button", { class: "btn bloco", type: "submit", text: "Lançar custo" }); f.append(ok);
   const d = folha("Lançar custo", f);
+  import("/voz.js").then(m => f.prepend(m.entradaDeFala(cx, r => {                      // falar preenche; quem registra é o botão
+    document.getElementById("lc-d").value = r.descricao; if (r.valorCentavos) document.getElementById("lc-v").value = reaisParaCampo(r.valorCentavos);
+    const c = document.getElementById("lc-c"), fp = document.getElementById("lc-f"); if ([...c.options].some(o => o.value === r.categoria)) c.value = r.categoria; if (r.forma && [...fp.options].some(o => o.value === r.forma)) fp.value = r.forma;
+  }))).catch(() => {});
   f.addEventListener("submit", ev => { ev.preventDefault(); enviar(ok, erro, async () => { const v = paraCentavos(val("lc-v")); if (!v) throw new Error("Informe o valor, por exemplo 25,00.");
     await api(`/servicos/${s.id}/custos`, "POST", { descricao: val("lc-d"), categoria: val("lc-c"), real_centavos: v, pago: val("lc-p") === "1", forma: val("lc-f"), data: val("lc-data") }); d.close(); await depois(); aviso("Custo lançado."); }); });
   document.getElementById("lc-d").focus();

@@ -3,7 +3,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
-  Permissions-Policy: geolocation=(), camera=(), microphone=()
+  Permissions-Policy: geolocation=(), camera=(), microphone=(self)
 
 /
   Cache-Control: no-cache
@@ -51,4 +51,8 @@
 /servicos.js
   Cache-Control: no-cache
 /servico-modelo.js
+  Cache-Control: no-cache
+/voz.js
+  Cache-Control: no-cache
+/voz-parser.js
   Cache-Control: no-cache

@@ -153,11 +153,12 @@ export function formLancamento(cx, tipoInicial, pre = {}) {
   pintar(); if (pre.categoria) catSel.value = pre.categoria;
   const fm = h("form", { class: "form", novalidate: true }, toggle,
     campo("Valor", "l-val", { inputmode: "decimal", prefixo: "R$", placeholder: "0,00", value: pre.valor_centavos ? reaisParaCampo(pre.valor_centavos) : "" }), campo("Descrição", "l-desc", { maxlength: 100, value: pre.descricao || "", placeholder: "Ex.: Troca de tomadas — Sr. João" }),
-    h("div", { class: "grade2" }, campo("Data", "l-data", { type: "date", value: hojeBr(), max: hojeBr() }),
+    h("div", { class: "grade2" }, campo("Data", "l-data", { type: "date", value: pre.data || hojeBr(), max: hojeBr() }),
       h("div", { class: "campo" }, h("label", { for: "l-forma", text: "Forma" }), h("select", { class: "entrada", id: "l-forma" }, Object.entries(FORMAS).map(([k, v]) => h("option", { value: k, text: v }))))),
     h("div", { class: "campo" }, h("label", { for: "l-cat", text: "Categoria" }), catSel));
   const ok = h("button", { class: "btn bloco", type: "submit", text: "Registrar" }); fm.append(erro, ok);
   const d = folha("Registrar no caixa", fm);
+  if (pre.forma) document.getElementById("l-forma").value = pre.forma;
   fm.addEventListener("submit", ev => { ev.preventDefault(); enviar(ok, erro, async () => {
     const v = paraCentavos(val("l-val")); if (!v) throw new Error("Informe o valor, por exemplo 150,00.");
     await api("/lancamentos", "POST", { tipo, valor_centavos: v, descricao: val("l-desc"), data: val("l-data"), forma: val("l-forma"), categoria: val("l-cat") });

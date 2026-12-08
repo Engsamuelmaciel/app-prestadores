@@ -19,6 +19,7 @@
 }
 /* ---- base e temas (claro por padrão; escuro pelo aparelho) ---- */
 :root {
+  --ic-mic: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='9'%20y='3'%20width='6'%20height='11'%20rx='3'/%3E%3Cpath%20d='M5%2011a7%207%200%200014%200M12%2018v3'/%3E%3C/svg%3E");
   color-scheme: light dark;
   --bg: #f3f6f5; --card: #ffffff; --ink: #0f1b18; --muted: #566761; --line: #e1e8e5;
   --brand: #0f766e; --brand-ink: #ffffff; --brand-soft: #dff3ef; --warn: #92400e; --warn-soft: #fef3c7;
@@ -305,7 +306,7 @@ select.entrada { appearance: auto; }
 .ini-graf { width: 100%; height: auto; max-height: 100px; margin-top: 8px; display: block; } .ini-be { fill: rgba(255,255,255,.95); } .ini-bs { fill: rgba(255,255,255,.4); } .ini-eixo { fill: rgba(255,255,255,.75); font-size: 8.5px; }
 .ini-saldo { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 10px 12px; min-height: 48px; border: 0; border-radius: 12px; background: rgba(255,255,255,.16); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .ini-saldo span:not(.ic) { flex: 1; opacity: 1; } .ini-saldo b { font-variant-numeric: tabular-nums; }
-.ini-atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ini-atalhos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .ini-atalho { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 12px 2px 10px; min-height: 92px; background: var(--card); border: 1px solid var(--line); border-radius: var(--raio); box-shadow: var(--sombra); cursor: pointer; font-size: .78rem; font-weight: 700; text-align: center; line-height: 1.2; }
 .ini-atalho:active { transform: scale(.97); }
 .ini-bola { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
@@ -364,3 +365,8 @@ select.entrada { appearance: auto; }
 .ini-ag .atendendo button { border-left-color: #22c55e; background: rgba(34,197,94,.1); }
 @media (min-width: 1000px) { main:has(.ini-hero) > .ini-atend { grid-column: 1 / -1; } }
 .li-n.dois { grid-template-columns: 1fr auto; }
+
+.ic-mic { --m: var(--ic-mic); }
+.voz { display: grid; gap: 10px; } .voz-mic { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; font-size: 1.05rem; }
+.voz-mic.gravando { background: var(--danger); animation: pulsa 1.2s ease-in-out infinite; } @keyframes pulsa { 50% { opacity: .75; } }
+.voz-ex { display: grid; gap: 2px; justify-items: start; } .voz-conf { display: grid; gap: 8px; }

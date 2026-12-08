@@ -307,7 +307,8 @@ function ctxOrc() {
   cx.abrirForm = (base, rec) => carregarOrc().then(m => m.formOrcamento(cx, base, rec));
   cx.novoOrcamento = base => cx.abrirForm(base);
   cx.marcar = dia => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", data: dia }));
-  cx.lancar = tipo => carregarFin().then(m => m.formLancamento(cx, tipo));
+  cx.lancar = (tipo, pre) => carregarFin().then(m => m.formLancamento(cx, tipo, pre));
+  cx.falar = () => import("/voz.js").then(m => m.lancarFalando(cx));
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
   cx.novoServico = (base, rec) => carregarSrv().then(async m => { if (!estado.clientes) await carregarClientes(); if (!estado.catalogo) await carregarCatalogo(); m.formServico(cx, base, rec); });

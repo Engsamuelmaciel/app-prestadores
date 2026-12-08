@@ -30,7 +30,7 @@ export function montarInicio(cx, d) {
   const atalho = (icone, rot, fn) => h("button", { class: "ini-atalho", type: "button", onclick: fn }, h("span", { class: "ini-bola" }, ic(icone)), h("span", { text: rot }));
   const atalhos = h("div", { class: "ini-atalhos", role: "group", "aria-label": "Atalhos" },
     atalho("doc", "Novo orçamento", () => cx.novoOrcamento()), atalho("cal", "Marcar serviço", () => cx.marcar(d.hoje)),
-    atalho("coin", "Registrar entrada", () => cx.lancar("entrada")), atalho("calc", "Calculadora", ir("calculadora")));
+    atalho("mic", "Lançar falando", () => cx.falar()), atalho("coin", "Registrar entrada", () => cx.lancar("entrada")), atalho("calc", "Calculadora", ir("calculadora")));
 
   // --- em atendimento agora (qual compromisso está sendo atendido) ---
   const atend = d.atendimentos.length ? h("section", { class: "card ini-atend" }, h("h2", {}, h("span", { class: "ini-ponto", "aria-hidden": "true" }), "Em atendimento agora"),

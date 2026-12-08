@@ -80,3 +80,8 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - Orçamento novo começa SEM linha vazia: "Serviço avulso" (a pessoa escreve nome e valor) ou "Do meu catálogo"; exige pelo menos um serviço.
 - Tela de Orçamentos: explicação do que é, passos, 4 cartões (aguardando resposta, aprovados no mês, taxa de aprovação, rascunhos), filtros com contagem, cartões com cliente, validade ("vence em N dias") e faixa de cor por situação.
 - Calculadora: introdução em 3 passos, "Outros custos" agora é uma lista (descrição + valor, "Apontar outro custo"; a soma entra na conta) e barra "de que é feito o preço" (hora, materiais, deslocamento, outros, imposto, sobra). Os outros custos não são guardados no orçamento, só a soma (`custo_centavos`).
+
+## Lançar falando (como no 4Trucker)
+- Atalho "Lançar falando" na tela inicial e botão do microfone dentro de "Lançar custo" (atendimento). `public/voz.js` (tela) + `public/voz-parser.js` (função pura, testada em `test/voz.test.js`). Toque no microfone ou digite: "gastei 85 de tinta no pix ontem" → entende tipo (entrada/saída), valor (números por extenso, "85 reais e 50", "10 mil"), categoria, forma e dia, mostra "Entendi assim. Confira:" e só registra quando a pessoa toca em registrar (abre o formulário já preenchido).
+- O reconhecimento da fala é do navegador (Web Speech API, pt-BR; no Android, serviço do Google): o app recebe só o TEXTO, nunca o áudio. Sem microfone no navegador, vale a caixa de texto. `_headers`: Permissions-Policy agora `microphone=(self)` (antes bloqueava).
+- Falta: lançar falando conta a pagar/receber, marcar na agenda por voz, e avisar na política de privacidade (ainda não existe página dela neste app). 56 testes.

@@ -187,6 +187,32 @@ export async function detalhe(cx, id, recarregar) {
   const notas = h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Anotações do atendimento" }),
     ativo ? h("div", { class: "grade-nota" }, h("input", { class: "entrada", id: "nt-t", maxlength: 500, "aria-label": "Nova anotação", placeholder: "Ex.: cliente pediu 20 fotos a mais" }), btn("Anotar", async () => { await api(`/servicos/${id}/notas`, "POST", { texto: val("nt-t") }); await reabre(); }, "btn sec")) : null,
     s.notas.length ? h("ul", { class: "oc-itens" }, s.notas.map(n => h("li", {}, h("div", {}, n.texto, h("small", { text: new Date(n.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }))))) : h("p", { class: "muted", text: "Nada anotado ainda." }));
+  if (ativo) {
+    // ---- visão do atendimento: tempo, números, ações rápidas ----
+    const gasto = s.custos.reduce((t, c) => t + (c.pago ? c.real_centavos || 0 : c.previsto_centavos || 0), 0), sobra = lucro(s.valor_combinado_centavos, s.imposto_bp, gasto).lucro;
+    const tempoTxt = () => { if (s.status !== "andamento") return s.data_prevista ? "Previsto para " + dBr(s.data_prevista) : "Ainda não iniciado"; if (!s.iniciado_em) return "Em atendimento";
+      const min = Math.max(0, Math.floor((Date.now() - new Date(s.iniciado_em).getTime()) / 60000)), hh = Math.floor(min / 60), mm = min % 60;
+      return "Iniciado há " + (hh ? `${hh} h ${mm} min` : `${mm} min`); };
+    const tempo = h("b", { class: "at-tempo", text: tempoTxt() });
+    const desde = s.status === "andamento" && s.iniciado_em ? h("small", { class: "muted", text: "desde as " + new Date(s.iniciado_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) }) : null;
+    const relogio = setInterval(() => { tempo.textContent = tempoTxt(); }, 30000); d.addEventListener("close", () => clearInterval(relogio));
+    const cabeca = h("section", { class: "card at-cabeca" },
+      h("div", {}, h("span", { class: "selo st-" + CLS[s.status], text: ST[s.status] })),
+      h("h3", { text: s.titulo }), s.cliente_nome ? h("p", { class: "muted", text: s.cliente_nome }) : null,
+      h("div", { class: "at-rel" }, h("span", { class: "ic ic-clock", "aria-hidden": "true" }), h("div", {}, tempo, desde)));
+    const tiles = h("section", { class: "card calc-res at-tiles" }, h("div", { class: "calc-grade" }, res("Combinado", reais(s.valor_combinado_centavos)), res("Gastos", reais(gasto), gasto ? "neg" : ""), res("Sobra até agora", reais(sobra), corLucro(sobra))));
+    const falar = h("button", { class: "btn at-mic", type: "button", "aria-label": "Lançar gasto falando" }, h("span", { class: "ic ic-mic", "aria-hidden": "true" }));
+    falar.addEventListener("click", () => import("/voz.js").then(m => {
+      const dv = folha("Falar o gasto", m.entradaDeFala(cx, r => { dv.close(); d.close(); lancarCusto(cx, s, reabre2, { descricao: r.descricao, valor_centavos: r.valorCentavos || undefined, categoria: r.categoria, forma: r.forma }); })); }));
+    const reabre2 = async () => { await recarregar?.(); detalhe(cx, id, recarregar); };
+    const rapidas = s.status === "andamento" ? h("div", { class: "at-acoes" }, btn("+ Lançar gasto", async () => { d.close(); lancarCusto(cx, s, reabre2); }, "btn at-gasto"), falar) :
+      btn("Iniciar serviço", async () => { await api(`/servicos/${id}/iniciar`, "POST", {}); await reabrir("Serviço em andamento."); detalhe(cx, id, recarregar); }, "btn bloco");
+    const gastos = s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Gastos deste atendimento" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null;
+    const concluirBtn = btn("Concluir serviço", async () => { d.close(); concluir(cx, s, recarregar); }, s.status === "andamento" ? "btn bloco at-concluir" : "btn sec bloco");
+    const mais = h("details", { class: "at-mais" }, h("summary", { text: "Mais opções" }), ...acoes.filter(a => a !== erro && !/Lançar custo|Iniciar serviço|Concluir serviço/.test(a.textContent || "") ));
+    corpo.replaceChildren(...[cabeca, tiles, rapidas, gastos, notas, concluirBtn, erro, mais].filter(Boolean));
+    return;
+  }
   corpo.append(...topo, bloco, s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Custos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null, contas, ativo || s.notas.length ? notas : null, ...acoes);
   corpo.replaceChildren(...[...corpo.children].filter(Boolean));
 }

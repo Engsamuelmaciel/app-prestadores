@@ -141,7 +141,7 @@ export async function rotasServicos(req, db, s, p, url) {
   if (req.method !== "POST") throw new HttpError("Método não permitido.", 405);
 
   if (acao === "iniciar") {
-    const r = await db.prepare("UPDATE servicos SET status='andamento',atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND negocio_id=? AND status='agendado'").bind(id, neg).run();
+    const r = await db.prepare("UPDATE servicos SET status='andamento',iniciado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now'),atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND negocio_id=? AND status='agendado'").bind(id, neg).run();
     if (!r.meta?.changes) throw new HttpError("Este serviço não está agendado.", 409);
     return json({ ok: true });
   }

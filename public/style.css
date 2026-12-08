@@ -376,3 +376,24 @@ main > * { min-width: 0; }
 .hora-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
 .hora-card > div { display: grid; gap: 2px; min-width: 0; }
 .hora-card b { font-size: 1.25rem; }
+
+/* ---- atendimento (detalhe do serviço em andamento) ---- */
+.at-cabeca { display: grid; gap: 6px; }
+.at-cabeca h3 { margin: 0; font-size: 1.25rem; }
+.at-cabeca p { margin: 0; }
+.at-rel { display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 10px 12px; border-radius: 14px; background: #e3f4f0; }
+.at-rel .ic { width: 28px; height: 28px; color: #0f766e; flex: none; }
+.at-rel > div { display: grid; gap: 0; }
+.at-tempo { font-size: 1.25rem; color: #0b5d56; }
+.at-tiles > div { text-align: center; }
+.at-acoes { display: grid; grid-template-columns: 1fr 64px; gap: 10px; }
+.at-acoes .btn { min-height: 56px; font-size: 1.05rem; }
+.at-mic { display: grid; place-items: center; padding: 0; border-radius: 18px; background: #f59e0b; color: #1f1300; }
+.at-mic .ic { width: 28px; height: 28px; }
+.at-concluir { background: #0b5d56; }
+.at-mais { border: 1px solid #d8e0de; border-radius: 14px; padding: 10px 14px; }
+.at-mais summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.at-mais[open] summary { margin-bottom: 10px; }
+.at-mais > .btn, .at-mais > .campo { margin-top: 8px; }
+.folha .form > *, .at-acoes > * { min-width: 0; }
+.at-cabeca .linha-sp { min-width: 0; }

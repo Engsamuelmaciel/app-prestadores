@@ -129,7 +129,8 @@ function detalhe(cx, e, recarregar) {
   if (e.status === "agendado") {
     if (!bloq && e.cliente_whatsapp) corpo.append(h("a", { class: "btn sec bloco", target: "_blank", rel: "noopener noreferrer",
       href: `https://wa.me/55${e.cliente_whatsapp}?text=${encodeURIComponent(`Olá${e.cliente_nome ? ", " + e.cliente_nome.split(" ")[0] : ""}! Passando para confirmar nosso horário: ${rotuloDia(e.data).toLowerCase()} às ${e.hora}${e.local ? ", em " + e.local : ""}. Está tudo certo? — ${eu.negocio.nome}`)}` }, ic("chat"), "Lembrar cliente pelo WhatsApp"));
-    if (!bloq) corpo.append(btn("Serviço concluído", async () => { await mudar("concluido"); if (e.valor_centavos) return recebimento(); fimOk("Marcado como concluído."); }, "btn bloco"), btn("Cliente faltou", async () => { await mudar("faltou"); fimOk("Registrado: cliente faltou."); }));
+    if (!bloq) corpo.append(btn(e.servico_id ? "Abrir atendimento" : "Iniciar atendimento", async () => { await cx.atender(e, recarregar); d.close(); }, "btn bloco"));
+    if (!bloq && !e.servico_id) corpo.append(btn("Serviço concluído", async () => { await mudar("concluido"); if (e.valor_centavos) return recebimento(); fimOk("Marcado como concluído."); }, "btn sec bloco"), btn("Cliente faltou", async () => { await mudar("faltou"); fimOk("Registrado: cliente faltou."); }));
     corpo.append(btn(bloq ? "Editar bloqueio" : "Editar / remarcar", async () => { d.close(); formEvento(cx, e, recarregar); }));
     corpo.append(campo(bloq ? "Remover bloqueio (motivo)" : "Cancelar (motivo)", "ag-mot", { maxlength: 200 }), erro, btn(bloq ? "Remover bloqueio" : "Cancelar compromisso", async () => { await mudar("cancelado", val("ag-mot")); fimOk(bloq ? "Bloqueio removido." : "Compromisso cancelado."); }, "btn perigo bloco"));
   } else corpo.append(erro, btn("Reabrir (voltar para agendado)", async () => { await mudar("agendado"); fimOk("Compromisso reaberto."); }));
@@ -158,6 +159,15 @@ export function formEvento(cx, base = {}, recarregar) {
   const ok = h("button", { class: "btn bloco", type: "submit", text: edit ? "Salvar alterações" : bloq ? "Bloquear horário" : "Marcar" });
   fm.append(...[conf, erro, ok]);
   const d = folha(edit ? "Editar compromisso" : bloq ? "Bloquear horário" : "Marcar serviço", fm);
+  if (!bloq && !edit) {                                                              // escolher um serviço do catálogo preenche nome, valor e duração
+    const montar = () => { const cat = cx.estado.catalogo || []; if (!cat.length || !fm.isConnected) return;
+      const sel = h("select", { class: "entrada", "aria-label": "Escolher um serviço do meu catálogo", onchange: ev => { const c = cat.find(x => x.id === ev.target.value); if (!c) return;
+        document.getElementById("g-tit").value = c.nome; document.getElementById("g-valor").value = c.preco_centavos ? reaisParaCampo(c.preco_centavos) : "";
+        if (c.duracao_min) { const dd = document.getElementById("g-dur"); if (![...dd.options].some(o => Number(o.value) === c.duracao_min)) dd.append(h("option", { value: c.duracao_min, text: durTxt(c.duracao_min) })); dd.value = c.duracao_min; } } },
+        h("option", { value: "", text: "Escolher do meu catálogo (opcional)" }), cat.map(c => h("option", { value: c.id, text: `${c.nome} · ${formatarReais(c.preco_centavos)}` })));
+      fm.prepend(sel); };
+    if (cx.estado.catalogo) montar(); else cx.api("/catalogo").then(r => { cx.estado.catalogo = r.itens; montar(); }).catch(() => {});
+  }
   if (!bloq) { document.getElementById("g-obs").value = base.observacoes || ""; if (base.cliente_id) cli.value = base.cliente_id; }
   const enviarForm = async ignorar => {
     const v = bloq || !val("g-valor").trim() ? 0 : paraCentavos(val("g-valor")); if (v == null) throw new Error("Valor: use um número como 150,00.");

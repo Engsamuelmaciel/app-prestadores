@@ -73,3 +73,22 @@ test("serviço: nasce de orçamento aprovado (uma vez) ou do catálogo; edição
   assert.equal((await post(a, B, `/api/servicos/${r.dados.id}/iniciar`, {})).status, 404); assert.equal((await post(a, B, "/api/servicos", { orcamento_id: o })).status, 404);
   assert.equal((await get(a, B, "/api/servicos")).itens.length, 0);
 });
+
+test("atendimento: nasce do compromisso da agenda (uma vez só), custo lançado na hora e anotações", async () => {
+  const { a, s } = await conta("s4@teste.com");
+  const ev = (await post(a, s, "/api/agenda", { tipo: "servico", titulo: "Ensaio", data: hoje(), hora: "09:00", duracao_min: 60, valor_centavos: 150000 })).dados;
+  const r1 = await post(a, s, "/api/servicos", { titulo: "Ensaio", valor_combinado_centavos: 150000, data_prevista: hoje(), agenda_evento_id: ev.id });
+  assert.equal(r1.status, 201);
+  const r2 = await post(a, s, "/api/servicos", { titulo: "Ensaio", valor_combinado_centavos: 150000, agenda_evento_id: ev.id });
+  assert.equal(r2.dados.id, r1.dados.id);                                                          // clicar duas vezes não duplica
+  const id = r1.dados.id; assert.equal((await post(a, s, `/api/servicos/${id}/iniciar`, {})).status, 200);
+  assert.equal((await post(a, s, `/api/servicos/${id}/custos`, { descricao: "Estacionamento", categoria: "Transporte", real_centavos: 2500, forma: "dinheiro" })).status, 201);   // já pago: sai do caixa
+  assert.equal((await post(a, s, `/api/servicos/${id}/custos`, { descricao: "Aluguel de luz", real_centavos: 8000, pago: false })).status, 201);                                    // a pagar: não mexe no caixa
+  assert.equal((await post(a, s, `/api/servicos/${id}/notas`, { texto: "Cliente pediu 20 fotos a mais" })).status, 201);
+  assert.equal((await post(a, s, `/api/servicos/${id}/notas`, { texto: "" })).status, 400);
+  assert.equal((await get(a, s, "/api/financeiro/painel")).saldo_centavos, -2500);
+  const sv = await get(a, s, "/api/servicos/" + id);
+  assert.equal(sv.custos.length, 2); assert.equal(sv.custos_reais_centavos, 10500); assert.equal(sv.notas[0].texto, "Cliente pediu 20 fotos a mais");
+  assert.equal((await post(a, s, `/api/servicos/${id}/concluir`, { valor_final_centavos: 150000, recebido_centavos: 150000, forma: "pix", custos: [{ id: sv.custos[1].id, real_centavos: 8000, pago: false }], vencimento_custos: hoje(3) })).status, 200);
+  assert.equal((await post(a, s, `/api/servicos/${id}/notas`, { texto: "tarde" })).status, 409);   // depois de concluído não anota
+});

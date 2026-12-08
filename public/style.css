@@ -333,3 +333,4 @@ select.entrada { appearance: auto; }
   main:has(.ini-hero) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   main:has(.ini-hero) > .ini-saud, main:has(.ini-hero) > .ini-hero, main:has(.ini-hero) > .ini-atalhos, main:has(.ini-hero) > .selo { grid-column: 1 / -1; }
 }
+.grade-nota { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }

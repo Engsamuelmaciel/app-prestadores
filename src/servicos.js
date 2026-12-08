@@ -88,19 +88,27 @@ export async function rotasServicos(req, db, s, p, url) {
       const c = await db.prepare("SELECT id,nome,whatsapp FROM clientes WHERE id=? AND negocio_id=?").bind(String(b.cliente_id), neg).first();
       if (!c) throw new HttpError("Cliente não encontrado."); cli = c;
     }
+    let evId = null;
+    if (b.agenda_evento_id) {                                                         // compromisso da agenda: um atendimento só por compromisso
+      const ev = await db.prepare("SELECT id,servico_id FROM agenda_eventos WHERE id=? AND negocio_id=?").bind(String(b.agenda_evento_id), neg).first();
+      if (!ev) throw new HttpError("Compromisso não encontrado.", 404);
+      if (ev.servico_id) { const ja = await db.prepare("SELECT id FROM servicos WHERE id=? AND negocio_id=? AND status IN ('agendado','andamento','concluido')").bind(ev.servico_id, neg).first(); if (ja) return json({ ok: true, id: ja.id }); }
+      evId = ev.id;
+    }
     const dp = b.data_prevista ? dataIso(b.data_prevista, "Data prevista") : null;
     for (let t = 0; t < 4; t++) {
       const id = uuid(), codigo = await proximoCodigo(db, neg);
       try {
         await db.batch([db.prepare("INSERT INTO servicos(id,negocio_id,codigo,titulo,origem,orcamento_id,catalogo_id,cliente_id,cliente_nome,cliente_whatsapp,valor_combinado_centavos,imposto_bp,data_prevista,observacoes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
           .bind(id, neg, codigo, titulo, origem, orcId, catId, cli.id, cli.nome, cli.whatsapp, valor, par?.imposto_bp ?? 0, dp, texto(b.observacoes, 500)),
+          ...(evId ? [db.prepare("UPDATE agenda_eventos SET servico_id=? WHERE id=? AND negocio_id=?").bind(id, evId, neg)] : []),
           ...custos.map((c, n) => db.prepare("INSERT INTO servico_custos(id,servico_id,negocio_id,ordem,descricao,categoria,previsto_centavos) VALUES(?,?,?,?,?,?,?)").bind(uuid(), id, neg, n, c.descricao, c.categoria, c.previsto))]);
         return json({ ok: true, id, codigo }, 201);
       } catch (e) { if (t === 3 || !/UNIQUE/i.test(String(e?.message))) throw e; if (/ux_srv_orc|orcamento_id/i.test(String(e.message))) { const ja = await db.prepare("SELECT id FROM servicos WHERE negocio_id=? AND orcamento_id=? AND status<>'cancelado'").bind(neg, orcId).first(); if (ja) return json({ ok: true, id: ja.id }); } }
     }
   }
 
-  const m = /^\/api\/servicos\/([0-9a-f-]{36})(?:\/(iniciar|cancelar|concluir|custos\/([0-9a-f-]{36})\/pagar))?$/.exec(p);
+  const m = /^\/api\/servicos\/([0-9a-f-]{36})(?:\/(iniciar|cancelar|concluir|notas|custos(?:\/([0-9a-f-]{36})\/pagar)?))?$/.exec(p);
   if (!m) throw new HttpError("Não encontrado.", 404);
   const sv = await db.prepare("SELECT * FROM servicos WHERE id=? AND negocio_id=?").bind(m[1], neg).first();
   if (!sv) throw new HttpError("Serviço não encontrado.", 404);
@@ -109,7 +117,8 @@ export async function rotasServicos(req, db, s, p, url) {
   if (!m[2] && req.method === "GET") {
     const cs = await custosDe(db, id), nr = await naoRecebidoDe(db, neg, id);
     const contas = (await db.prepare("SELECT id,tipo,descricao,valor_centavos,vencimento,status,parcela_n,parcela_total FROM contas WHERE negocio_id=? AND servico_id=? ORDER BY vencimento").bind(neg, id).all()).results;
-    return json({ ...publico(sv), custos: cs, contas, ...resultado(sv, cs, nr) });
+    const notas = (await db.prepare("SELECT id,texto,criado_em FROM servico_notas WHERE servico_id=? ORDER BY criado_em DESC, rowid DESC LIMIT 50").bind(id).all()).results;
+    return json({ ...publico(sv), custos: cs, contas, notas, ...resultado(sv, cs, nr) });
   }
   if (!m[2] && req.method === "PUT") {
     if (!ATIVO.includes(sv.status)) throw new HttpError("Só dá para editar um serviço agendado ou em andamento.", 409);
@@ -142,8 +151,22 @@ export async function rotasServicos(req, db, s, p, url) {
     if (!r.meta?.changes) throw new HttpError("Só dá para cancelar um serviço agendado ou em andamento.", 409);
     return json({ ok: true });                                                        // despesas já pagas continuam no caixa (viram perda no relatório)
   }
+  if (acao === "notas") {
+    if (!ATIVO.includes(sv.status)) throw new HttpError("O serviço já terminou.", 409);
+    const t = texto((await lerJson(req)).texto, 500, true, "Anotação");
+    await db.prepare("INSERT INTO servico_notas(id,servico_id,negocio_id,texto) VALUES(?,?,?,?)").bind(uuid(), id, neg, t).run();
+    return json({ ok: true }, 201);
+  }
   if (acao === "custos") {                                                            // pagar uma despesa durante o serviço: vira saída no caixa
     if (!ATIVO.includes(sv.status)) throw new HttpError("O serviço já terminou.", 409);
+    if (!m[3]) {                                                                      // lançar um custo novo na hora (já pago ou ainda a pagar)
+      const b = await lerJson(req), desc = texto(b.descricao, 100, true, "O que foi"), cat = catSaida(b.categoria), v = inteiro(b.real_centavos, 1, MAX, "Valor"), pago = b.pago !== false;
+      if ((await custosDe(db, id)).length >= 40) throw new HttpError("No máximo 40 linhas de custo.");
+      const cid = uuid(), lid = pago ? uuid() : null, data = pago ? dataCaixa(b.data) : null, fp = pago ? forma(b.forma) : null;
+      await db.batch([db.prepare("INSERT INTO servico_custos(id,servico_id,negocio_id,ordem,descricao,categoria,previsto_centavos,real_centavos,pago,lancamento_id) VALUES(?,?,?,(SELECT COALESCE(MAX(ordem),-1)+1 FROM servico_custos WHERE servico_id=?),?,?,0,?,?,?)").bind(cid, id, neg, id, desc, cat, v, pago ? 1 : 0, lid),
+        ...(pago ? [db.prepare("INSERT INTO lancamentos(id,negocio_id,tipo,valor_centavos,data,descricao,categoria,forma) VALUES(?,?, 'saida',?,?,?,?,?)").bind(lid, neg, v, data, `${sv.codigo}: ${desc}`.slice(0, 100), cat, fp)] : [])]);
+      return json({ ok: true, id: cid }, 201);
+    }
     const c = (await custosDe(db, id)).find(x => x.id === m[3]);
     if (!c) throw new HttpError("Custo não encontrado.", 404);
     if (c.pago) throw new HttpError("Esta despesa já foi paga.", 409);
@@ -192,6 +215,7 @@ export async function rotasServicos(req, db, s, p, url) {
       .bind(uuid(), neg, base.desc, "Serviços", ...base.cli, v, somarMeses(venc, i), grupo, i + 1, parcelas, sv.orcamento_id, id))); }
     try { if (ops.length) await db.batch(ops); }
     catch (e) { await db.prepare("UPDATE servicos SET status=?,valor_final_centavos=NULL,concluido_em=NULL WHERE id=? AND negocio_id=?").bind(sv.status, id, neg).run(); throw e; }   // falhou: desfaz a reivindicação
+    await db.prepare("UPDATE agenda_eventos SET status='concluido' WHERE servico_id=? AND negocio_id=? AND status='agendado'").bind(id, neg).run();   // o compromisso da agenda acompanha
     const novo = { ...sv, status: "concluido", valor_final_centavos: final }, real = gastos.reduce((t, v) => t + v, 0), previsto = atuais.reduce((t, c) => t + c.previsto_centavos, 0);
     return json({ ok: true, lucro_real: lucro(final, sv.imposto_bp, real), deixou_de_ganhar: deixouDeGanhar({ combinado: sv.valor_combinado_centavos, final, previsto, real, naoRecebido: resto }) });
   }

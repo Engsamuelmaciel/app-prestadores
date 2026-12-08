@@ -67,3 +67,6 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - Cancelar exige motivo; despesa já paga fica como perda (fora do lucro).
 - Relatório de lucro (`GET /api/servicos/lucro`): totais, mais/menos lucrativos, por cliente.
 - Testes: 52 automáticos + navegador (390/1366 px). Migração 007 aplicada no banco de teste. A tela inicial avisa "N serviços em andamento".
+
+## Atendimento (migração 008)
+- Na agenda, "Marcar serviço" deixa escolher do catálogo (preenche nome, valor, duração). No compromisso, "Iniciar atendimento" cria o serviço (uma vez só por compromisso, `agenda_eventos.servico_id`), inicia e abre a tela de atendimento: "+ Lançar custo" na hora (já pago sai do caixa; "ainda não" vira conta a pagar ao concluir) e anotações (`servico_notas`). Concluir o serviço marca o compromisso como concluído. Testes: 53 automáticos + navegador.

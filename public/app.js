@@ -311,6 +311,7 @@ function ctxOrc() {
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));
   cx.novoServico = (base, rec) => carregarSrv().then(async m => { if (!estado.clientes) await carregarClientes(); if (!estado.catalogo) await carregarCatalogo(); m.formServico(cx, base, rec); });
+  cx.atender = (ev, rec) => carregarSrv().then(async m => { if (!estado.clientes) await carregarClientes(); return m.atender(cx, ev, rec); });
   cx.verServico = (id, rec) => carregarSrv().then(m => m.detalhe(cx, id, rec));
   cx.verCobrancas = () => { estado.fin = { ...(estado.fin || {}), sub: "contas", tipoConta: "receber", sit: "aberta" }; cx.irPara("financeiro"); };
   cx.depoisDeSalvar = id => { if (["calculadora", "inicio"].includes(estado.aba)) { estado.aba = "orcamentos"; desenhar(); } };

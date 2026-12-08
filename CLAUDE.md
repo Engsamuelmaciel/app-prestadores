@@ -125,3 +125,4 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 ## Nome e plano (decisão do responsável, 08/12/2026)
 - Nome do app: **Prestize** (constante `NOME_APP` em `public/app.js`, manifesto, página de divulgação). A conferir: domínio e marca no INPI.
 - Plano ÚNICO de R$ 99,90/mês (teste de 7 dias grátis na página de divulgação). AINDA NÃO existe cobrança, gateway nem bloqueio por assinatura no app: só o texto na página.
+- Logo (08/12/2026): monograma "P" branco com ponto âmbar (moeda) sobre verde-petróleo, em `public/icons/icon.svg` (+ PNGs 192/512/maskable gerados dele; a marca da tela usa o mesmo SVG via CSS `.marca`). Ainda é uma proposta: o responsável pode trocar por logo de designer.

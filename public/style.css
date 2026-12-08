@@ -56,7 +56,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .topo h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; flex: 1; }
 .marca { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-weight: 800; font-size: 1.1rem;
-  background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 62%, #053f39)); color: var(--brand-ink); }
+  background: url(/icons/icon.svg) center / cover; color: transparent; font-size: 0; }
 main { padding: 16px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px); max-width: 720px; margin: 0 auto; display: grid; gap: 16px; align-content: start; }
 .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
@@ -133,7 +133,7 @@ textarea.entrada { min-height: 88px; resize: vertical; }
 /* telas de entrada */
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
 .auth .card { width: 100%; max-width: 420px; display: grid; gap: 18px; padding: 24px; }
-.auth .marca { width: 52px; height: 52px; font-size: 1.5rem; border-radius: 16px; }
+.auth .marca { width: 52px; height: 52px; border-radius: 16px; }
 .auth h1 { font-size: 1.5rem; letter-spacing: -.02em; } .auth p { color: var(--muted); }
 .previa { display: grid; gap: 2px; background: var(--brand-soft); color: var(--brand); border-radius: 14px; padding: 14px 16px; }
 .previa strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }

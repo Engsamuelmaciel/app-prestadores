@@ -66,4 +66,4 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 - Pagar despesa durante o serviço sai do caixa. Concluir: pede valor faturado, custo real de cada linha (paguei / a pagar), quanto recebeu (resto vira contas a receber em parcelas). Mostra lucro real, margem e "quanto deixou de ganhar" (desconto, custo acima, não recebido, orçamentos recusados).
 - Cancelar exige motivo; despesa já paga fica como perda (fora do lucro).
 - Relatório de lucro (`GET /api/servicos/lucro`): totais, mais/menos lucrativos, por cliente.
-- Testes: 52 automáticos + navegador (390/1366 px). Pendente: migração 007 no banco remoto e deploy.
+- Testes: 52 automáticos + navegador (390/1366 px). Migração 007 aplicada no banco de teste. A tela inicial avisa "N serviços em andamento".

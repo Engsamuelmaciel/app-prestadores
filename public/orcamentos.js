@@ -27,8 +27,9 @@ export function montarCalculadora(cx) {
     h("div", { class: "li-n dois" }, h("input", { class: "entrada ko-v", "aria-label": "Valor do custo em reais", inputmode: "decimal", placeholder: "0,00" }), h("button", { class: "btn sec mini", type: "button", "aria-label": "Remover custo", onclick: () => { l.remove(); atualizar(); } }, ic("x")))); return l; };
   const somaOutros = () => { let t = 0; for (const l of outros.children) { const v = l.querySelector(".ko-v").value.trim(); if (!v) continue; const c = paraCentavos(v); if (c == null) return null; t += c; } return t; };
   const f = h("form", { class: "form", novalidate: true },
-    vh ? null : h("div", { class: "erro", text: "Você ainda não definiu quanto quer ganhar. Sem isso a sua hora não entra no preço: abra Mais › Ajustes." }),
-    h("p", { class: "muted", text: `Sua hora vale ${formatarReais(vh)} · imposto ${formatarPct(p.imposto_bp)}` }),
+    vh ? null : h("div", { class: "erro", text: "Você ainda não definiu o valor da sua hora. Sem isso ela não entra no preço." }),
+    h("div", { class: "card hora-card" }, h("div", {}, h("span", { class: "rotulo-peq", text: "Sua hora vale" }), h("b", { text: vh ? formatarReais(vh) : "não definida" }), h("small", { class: "muted", text: `imposto ${formatarPct(p.imposto_bp)}` })),
+      h("button", { class: "btn sec mini", type: "button", text: vh ? "Recalcular minha hora" : "Descobrir minha hora", onclick: () => cx.descobrirHora() })),
     h("div", { class: "grade2" }, campo("Horas de trabalho", "k-h", { inputmode: "decimal", placeholder: "2 ou 2,5" }),
       campo("Margem de lucro (%)", "k-mg", { inputmode: "decimal", value: String(p.margem_bp / 100).replace(".", ","), placeholder: "20" })),
     h("div", { class: "grade2" },

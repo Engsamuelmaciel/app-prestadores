@@ -64,7 +64,7 @@ export function montarInicio(cx, d) {
   // --- números rápidos ---
   const rapidos = h("div", { class: "grade2" },
     h("button", { class: "card mini-card ini-stat", type: "button", onclick: irContas("receber", "aberta") }, h("span", { class: "rotulo-peq", text: "A receber em 7 dias" }), h("b", { text: formatarReais(f.a_receber_7_dias.total) }), h("small", { class: "muted", text: plural(f.a_receber_7_dias.qtd, "conta", "contas") })),
-    h("div", { class: "card mini-card ini-stat" }, h("span", { class: "rotulo-peq", text: "Sua hora vale" }), h("b", { text: formatarReais(valorHora(p.ganho_mensal_centavos, p.horas_mes)) }), h("small", { class: "muted", text: `margem ${formatarPct(p.margem_bp)}` })));
+    h("button", { class: "card mini-card ini-stat", type: "button", "aria-label": "Recalcular o valor da minha hora", onclick: () => cx.descobrirHora() }, h("span", { class: "rotulo-peq", text: "Sua hora vale" }), h("b", { text: formatarReais(valorHora(p.ganho_mensal_centavos, p.horas_mes)) }), h("small", { class: "muted", text: `margem ${formatarPct(p.margem_bp)}` })));
 
   // --- primeiros passos (some quando tudo estiver feito) ---
   const nc = estado.clientes?.length, ns = estado.catalogo?.length;

@@ -54,5 +54,7 @@
   Cache-Control: no-cache
 /voz.js
   Cache-Control: no-cache
+/hora.js
+  Cache-Control: no-cache
 /voz-parser.js
   Cache-Control: no-cache

@@ -95,3 +95,7 @@ Especificação completa em `docs/PROMPT-APP.md` (seções 1 a 6 e 8 valem sempr
 ## Formulários mais curtos + margem editável
 - Marcar serviço (agenda): seletor do catálogo (`#g-pick`) com "＋ Serviço não cadastrado" (mostra o campo do nome); Data|Horário e Duração|Valor lado a lado; Local e observações recolhidos. Edição e agendamento vindo de orçamento continuam com o campo do nome.
 - Calculadora: "Margem de lucro (%)" editável (`#k-mg`, padrão = ajuste do negócio, vale só para o cálculo; imposto + margem precisa ficar abaixo de 100 %).
+
+## Descobrir o valor da minha hora (`public/hora.js`)
+- Folha com 4 perguntas (ganho limpo, custos fixos/mês, dias/semana e horas/dia, % do tempo que vira serviço cobrado; padrão 5 dias × 8 h × 70 %). `horaDeTrabalho` em `dinheiro.js`: horas cobradas = dias×horas×52/12×%; hora = (ganho + custos) ÷ horas. Salva em `ganho_mensal_centavos` (= ganho + custos) e `horas_mes` pelo `PUT /parametros` (imposto e margem mantidos), então a calculadora de preço usa o novo valor sozinha. Orçamentos já criados NÃO mudam de preço.
+- Entradas: cartão "Sua hora vale" na calculadora (Descobrir/Recalcular), cartão "Sua hora vale" no início (toque), botão em Mais › Ajustes. Teste: `test/dinheiro.test.js` + navegador 390/1366 px.

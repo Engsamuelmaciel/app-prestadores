@@ -67,3 +67,11 @@ export function variacoes(e, preco) {
   }
   return linhas;
 }
+
+// ---- valor da hora: quanto precisa entrar por mês ÷ horas que dá para cobrar ----
+// 52/12 semanas por mês; "aproveitamento" = parte do tempo que de fato vira serviço cobrado (o resto é orçamento, deslocamento, cobrança).
+export function horaDeTrabalho({ liquido, custosFixos = 0, dias, horasDia, aproveitamentoPct }) {
+  const horasMes = Math.round(dias * horasDia * 52 / 12 * aproveitamentoPct / 100);
+  const necessario = liquido + custosFixos;
+  return { horasMes, necessario, valorHoraC: horasMes > 0 ? valorHora(necessario, horasMes) : 0 };
+}

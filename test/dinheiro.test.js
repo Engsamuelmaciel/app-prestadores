@@ -65,3 +65,9 @@ test("lucro do serviço e quanto deixou de ganhar (conferido à mão)", () => {
     { desconto: 10000, custoAcima: 8000, naoRecebido: 20000, recusados: 5000, total: 43000 });
   assert.equal(deixouDeGanhar({ combinado: 100000, final: 120000, previsto: 30000, real: 25000 }).total, 0);   // ganhou a mais / gastou menos: nada perdido
 });
+
+import { horaDeTrabalho } from "../public/dinheiro.js";
+test("horaDeTrabalho: 5 dias x 8 h x 70% = 121 h; (5000+800)/121", () => {
+  const r = horaDeTrabalho({ liquido: 500000, custosFixos: 80000, dias: 5, horasDia: 8, aproveitamentoPct: 70 });
+  assert.equal(r.horasMes, 121); assert.equal(r.necessario, 580000); assert.equal(r.valorHoraC, Math.round(580000 / 121));
+});

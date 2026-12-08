@@ -112,7 +112,7 @@ function formParametros(p, aoSalvar, rotuloBotao) {
   const erro = areaErro();
   const novo = !p.configurado;
   const f = h("form", { class: "form", novalidate: true },
-    campo("Quanto você quer ganhar por mês?", "p-ganho", { inputmode: "decimal", prefixo: "R$", value: p.ganho_mensal_centavos ? reaisParaCampo(p.ganho_mensal_centavos) : "", placeholder: "5.000,00" }, "É o que sobra para você, já descontados imposto e custos."),
+    campo("Quanto você quer ganhar por mês?", "p-ganho", { inputmode: "decimal", prefixo: "R$", value: p.ganho_mensal_centavos ? reaisParaCampo(p.ganho_mensal_centavos) : "", placeholder: "5.000,00" }, "O que você quer ganhar mais seus custos fixos. Não sabe? Use o botão abaixo."),
     campo("Quantas horas por mês você trabalha de verdade?", "p-horas", { inputmode: "numeric", value: p.horas_mes || (novo ? 120 : ""), placeholder: "120" }, "Só as horas que você cobra, sem contar deslocamento e folgas."),
     h("div", { class: "grade2" },
       campo("Imposto (%)", "p-imposto", { inputmode: "decimal", value: novo ? "0" : String(p.imposto_bp / 100).replace(".", ",") }, "Se não paga, deixe 0."),
@@ -137,7 +137,7 @@ function formParametros(p, aoSalvar, rotuloBotao) {
       await carregar(); aoSalvar?.();
     });
   });
-  f.append(previa, erro, ok); atualizar();
+  f.append(previa, h("button", { class: "btn sec bloco", type: "button", text: "Não sei: descobrir o valor da minha hora", onclick: () => ctxOrc().descobrirHora(async r => { await carregar(); aviso(`Sua hora agora vale ${formatarReais(r.valorHoraC)}.`); }) }), erro, ok); atualizar();
   return f;
 }
 function telaPrimeiraVez() {
@@ -309,6 +309,7 @@ function ctxOrc() {
   cx.marcar = dia => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", data: dia }));
   cx.lancar = (tipo, pre) => carregarFin().then(m => m.formLancamento(cx, tipo, pre));
   cx.custoNoServico = (id, pre) => carregarSrv().then(m => m.custoNoServico(cx, id, pre));
+  cx.descobrirHora = depois => import("/hora.js").then(m => m.descobrirHora(cx, depois || (async r => { await carregar(); aviso(`Sua hora agora vale ${formatarReais(r.valorHoraC)}.`); })));
   cx.falar = () => import("/voz.js").then(m => m.lancarFalando(cx));
   cx.agendar = base => carregarAg().then(m => m.formEvento(cx, { tipo: "servico", ...base }));
   cx.cobrar = (o, depois) => carregarFin().then(m => m.cobrarOrcamento(cx, o, depois));

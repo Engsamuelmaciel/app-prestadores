@@ -213,6 +213,22 @@ export async function detalhe(cx, id, recarregar) {
     corpo.replaceChildren(...[cabeca, tiles, rapidas, gastos, notas, concluirBtn, erro, mais].filter(Boolean));
     return;
   }
+  {
+    // ---- visão do serviço encerrado: resultado em destaque ----
+    const conc = s.status === "concluido", lr2 = s.lucro_real, lpv = s.lucro_previsto;
+    const cab = h("section", { class: "card at-cabeca" },
+      h("div", { class: "linha-sp" }, h("span", { class: "selo st-" + CLS[s.status], text: ST[s.status] }), h("small", { class: "muted", text: conc && s.concluido_em ? "em " + dBr(s.concluido_em.slice(0, 10)) : "" })),
+      h("h3", { text: s.titulo }), s.cliente_nome ? h("p", { class: "muted", text: s.cliente_nome }) : null,
+      conc ? h("div", { class: "at-res " + (lr2.lucro >= 0 ? "ok" : "neg") }, h("span", { class: "rotulo-peq", text: "Lucro real" }), h("b", { text: reais(lr2.lucro) }), h("small", { text: `margem ${formatarPct(lr2.margemBp)} · previsto era ${reais(lpv.lucro)}` })) :
+        h("div", { class: "at-res neg" }, h("span", { class: "rotulo-peq", text: "Serviço cancelado" }), h("small", { text: s.motivo ? "Motivo: " + s.motivo : "Sem motivo informado." })));
+    const tl = conc ? h("section", { class: "card calc-res at-tiles" }, h("div", { class: "calc-grade" }, res("Faturado", reais(s.valor_final_centavos)), res("Custos", reais(s.custos_reais_centavos), s.custos_reais_centavos ? "neg" : ""), res("Imposto", reais(lr2.imposto)))) :
+      h("section", { class: "card calc-res at-tiles" }, h("div", { class: "calc-grade" }, res("Combinado", reais(s.valor_combinado_centavos)), res("Custos previstos", reais(s.custos_previstos_centavos))));
+    const deixou = conc && s.deixou_de_ganhar?.total ? h("details", { class: "at-mais" }, h("summary", { text: `Quanto deixou de ganhar: ${reais(s.deixou_de_ganhar.total)}` }), blocoDeixou(h, s.deixou_de_ganhar)) : null;
+    const gastosF = s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Gastos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null;
+    const rapidasF = conc ? h("div", { class: "form" }, btn("Emitir comprovante", async () => { d.close(); comprovante(cx, s); }, "btn bloco at-gasto"), btn("Quanto rendeu a minha hora?", async () => { d.close(); cx.horaDoServico({ titulo: s.titulo, valor_centavos: s.valor_final_centavos, custos_centavos: s.custos_reais_centavos }, async r => { await recarregar?.(); aviso(`Sua hora agora vale ${reais(r.valorHoraC)}.`); }); }, "btn sec bloco")) : null;
+    corpo.replaceChildren(...[cab, tl, rapidasF, deixou, gastosF, contas, s.notas.length ? notas : null, erro].filter(Boolean));
+    return;
+  }
   corpo.append(...topo, bloco, s.custos.length ? h("section", { class: "card" }, h("div", { class: "oc-sub", text: "Custos" }), h("ul", { class: "oc-itens" }, s.custos.map(linhaCusto))) : null, contas, ativo || s.notas.length ? notas : null, ...acoes);
   corpo.replaceChildren(...[...corpo.children].filter(Boolean));
 }

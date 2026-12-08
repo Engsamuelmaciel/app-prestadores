@@ -397,3 +397,8 @@ main > * { min-width: 0; }
 .at-mais > .btn, .at-mais > .campo { margin-top: 8px; }
 .folha .form > *, .at-acoes > * { min-width: 0; }
 .at-cabeca .linha-sp { min-width: 0; }
+.at-res { display: grid; gap: 2px; margin-top: 6px; padding: 12px 14px; border-radius: 14px; }
+.at-res b { font-size: 1.8rem; }
+.at-res.ok { background: #e3f4f0; color: #0b5d56; }
+.at-res.neg { background: #fdeceb; color: #a3261f; }
+.at-res small { color: inherit; opacity: .85; }

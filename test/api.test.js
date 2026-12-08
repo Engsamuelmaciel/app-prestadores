@@ -90,7 +90,7 @@ test("parâmetros: valida e exige imposto + margem < 100 %", async () => {
   const ok = { ganho_mensal_centavos: 500000, horas_mes: 100, imposto_bp: 600, margem_bp: 2000 };
   assert.equal((await put(a, "/api/parametros", ok, s)).status, 200);
   const eu = await a.chamar("/api/eu", { sessao: s });
-  assert.deepEqual(eu.dados.parametros, { ...ok, configurado: 1 });
+  assert.deepEqual(eu.dados.parametros, { ...ok, configurado: 1, formas_pagamento: "pix,dinheiro,cartao", parcelas_max: 1 });
   for (const ruim of [{ imposto_bp: 6000, margem_bp: 4000 }, { horas_mes: 0 }, { horas_mes: 745 }, { ganho_mensal_centavos: -1 }, { ganho_mensal_centavos: 10.5 }, { imposto_bp: -1 }])
     assert.equal((await put(a, "/api/parametros", { ...ok, ...ruim }, s)).status, 400, JSON.stringify(ruim));
 });

@@ -373,9 +373,22 @@ function telaMais() {
 }
 
 // ---------- ajustes ----------
+const FORMAS_PAG = [["pix", "Pix"], ["dinheiro", "Dinheiro"], ["cartao", "Cartão"], ["transferencia", "Transferência"], ["boleto", "Boleto"]];
+function formPagamento() {
+  const p = estado.eu.parametros, sel = new Set((p.formas_pagamento || "pix").split(",")), erro = areaErro();
+  const chips = h("div", { class: "chips", role: "group", "aria-label": "Formas de pagamento" }), par = h("select", { class: "entrada", id: "pg-par", "aria-label": "Parcelas no cartão" }, Array.from({ length: 12 }, (_, i) => h("option", { value: i + 1, text: i ? `até ${i + 1}x` : "à vista (sem parcelar)" })));
+  par.value = String(p.parcelas_max || 1);
+  const pintar = () => chips.replaceChildren(...FORMAS_PAG.map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(sel.has(k)), text: t, onclick: () => { sel.has(k) ? sel.delete(k) : sel.add(k); pintar(); } })));
+  pintar();
+  const ok = h("button", { class: "btn bloco", type: "button", text: "Salvar formas de pagamento", onclick: ev => enviar(ev.currentTarget, erro, async () => {
+    await api("/parametros/pagamento", "PUT", { formas: [...sel], parcelas_max: Number(par.value) }); await carregar(); aviso("Formas de pagamento salvas."); }) });
+  return h("section", { class: "card form" }, h("h2", { text: "Como você recebe" }), h("p", { class: "muted", text: "Marque o que você aceita. Isso aparece pronto na hora de montar o orçamento." }), chips,
+    h("div", { class: "campo" }, h("label", { for: "pg-par", text: "Parcelamento no cartão" }), par), erro, ok);
+}
 function telaAjustes() {
   casca("Ajustes", [
     h("section", { class: "card form" }, h("h2", { text: "Seus números" }), formParametros(estado.eu.parametros, () => aviso("Números atualizados."), "Salvar alterações")),
+    formPagamento(),
     h("section", { class: "card form" }, h("h2", { text: "Conta" }), h("p", { class: "muted", text: estado.eu.email }),
       h("button", { class: "btn sec bloco", type: "button", onclick: async () => { try { await api("/sair", "POST", {}); } catch {} estado.eu = null; csrf = ""; estado.clientes = estado.catalogo = null; desenhar(); } }, ic("out"), "Sair")),
     h("p", { class: "muted", text: NOME_APP + " · versão de desenvolvimento" })

@@ -118,12 +118,20 @@ async function redefinir(req, env) {
 // ---- rotas do prestador (sempre filtradas por negocio_id da sessão) ----
 async function eu(db, s) {
   const n = await db.prepare("SELECT nome, status, fim_teste FROM negocios WHERE id=?").bind(s.negocio_id).first();
-  const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
+  const p = await db.prepare("SELECT ganho_mensal_centavos, horas_mes, imposto_bp, margem_bp, configurado, formas_pagamento, parcelas_max FROM parametros WHERE negocio_id=?").bind(s.negocio_id).first();
   const ped = await db.prepare("SELECT COUNT(*) n FROM pedidos_orcamento WHERE negocio_id=? AND status='novo'").bind(s.negocio_id).first();
   const v = await db.prepare("SELECT publicado FROM vitrines WHERE negocio_id=?").bind(s.negocio_id).first();
   return json({ email: s.email, negocio: { ...n, pagina_publicada: !!v?.publicado }, parametros: p, csrf: s.csrf, pedidos_novos: ped.n });
 }
 
+const FORMAS_ACEITAS = ["pix", "dinheiro", "cartao", "transferencia", "boleto"];
+async function salvarPagamento(req, db, s) {                                           // como o prestador recebe (aparece no orçamento)
+  const b = await lerJson(req), f = Array.isArray(b.formas) ? [...new Set(b.formas.map(String))] : [];
+  if (!f.length || f.some(x => !FORMAS_ACEITAS.includes(x))) throw new HttpError("Escolha pelo menos uma forma de pagamento.");
+  const par = inteiro(b.parcelas_max ?? 1, 1, 12, "Parcelas");
+  await db.prepare("UPDATE parametros SET formas_pagamento=?, parcelas_max=? WHERE negocio_id=?").bind(FORMAS_ACEITAS.filter(x => f.includes(x)).join(","), par, s.negocio_id).run();
+  return json({ ok: true });
+}
 async function salvarParametros(req, db, s) {
   const b = await lerJson(req);
   const ganho = inteiro(b.ganho_mensal_centavos, 0, 99_999_999_99, "Ganho mensal desejado");
@@ -265,6 +273,7 @@ export default {
         return json({ ok: true }, 200, { "Set-Cookie": cookieSessao("", 0) });
       }
       if (p === "/api/eu" && req.method === "GET") return await eu(db, s);
+      if (p === "/api/parametros/pagamento" && req.method === "PUT") return await salvarPagamento(req, db, s);
       if (p === "/api/parametros" && req.method === "PUT") return await salvarParametros(req, db, s);
       let m;
       if ((m = /^\/api\/clientes(?:\/([0-9a-f-]{36})(?:\/ficha)?)?$/.exec(p))) return await clientes(req, db, s, m[1], url);

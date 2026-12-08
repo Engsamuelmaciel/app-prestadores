@@ -370,3 +370,6 @@ select.entrada { appearance: auto; }
 .voz { display: grid; gap: 10px; } .voz-mic { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; font-size: 1.05rem; }
 .voz-mic.gravando { background: var(--danger); animation: pulsa 1.2s ease-in-out infinite; } @keyframes pulsa { 50% { opacity: .75; } }
 .voz-ex { display: grid; gap: 2px; justify-items: start; } .voz-conf { display: grid; gap: 8px; }
+main > * { min-width: 0; }
+.oc-item { max-width: 100%; } .oc-item .corpo { min-width: 0; } .oc-item .corpo b, .oc-item .sub { overflow-wrap: anywhere; } .oc-item .dir { flex: none; }
+.lista { grid-template-columns: minmax(0, 1fr); } @media (min-width: 1000px) { .lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -181,41 +181,51 @@ export function formOrcamento(cx, base, recarregar) {
     let s = 0;
     for (const l of itensBox.children) { const q = paraCentavos(l.querySelector(".li-q").value), v = paraCentavos(l.querySelector(".li-v").value); if (q && v != null) s += Math.round(q * v / 100); }
     const dd = val("o-desc").trim() ? paraCentavos(val("o-desc")) || 0 : 0;
-    vazioItens.hidden = itensBox.children.length > 0;
+    if (pick.options.length) pick.options[0].textContent = itensBox.children.length ? "+ Adicionar outro serviço…" : "Escolha o serviço…";   // só o rótulo: refazer a lista no evento "input" perderia a escolha
     total.replaceChildren(h("span", { text: "Total" }), h("span", { text: formatarReais(Math.max(0, s - dd)) }));
   };
-  const vazioItens = h("p", { class: "muted vazio-itens", text: "Nenhum serviço ainda. Adicione um serviço avulso (você escreve o nome e o valor) ou escolha do catálogo." });
   const clientes = cx.estado.clientes || [];
   const sel = h("select", { class: "entrada", id: "o-cli", "aria-label": "Cliente" }, h("option", { value: "", text: "Sem cliente cadastrado" }), clientes.map(c => h("option", { value: c.id, text: c.nome })));
-  const cat = (cx.estado.catalogo || []);
-  const addCat = cat.length ? h("select", { class: "entrada", "aria-label": "Adicionar serviço do catálogo", onchange: ev => { const s = cat.find(x => x.id === ev.target.value); if (s) { itensBox.append(linha({ descricao: s.nome, qtd_centi: 100, valor_unit_centavos: s.preco_centavos })); somar(); } ev.target.value = ""; } },
-    h("option", { value: "", text: "+ Do meu catálogo" }), cat.map(s => h("option", { value: s.id, text: `${s.nome} · ${formatarReais(s.preco_centavos)}` }))) : null;
+  const cat = (cx.estado.catalogo || []), par = cx.eu.parametros;
+  // "O que será feito": escolhe do catálogo ou "serviço não cadastrado" (linha para escrever nome e valor). Cada escolha vira uma linha abaixo.
+  const pick = h("select", { class: "entrada", id: "o-pick", "aria-label": "O que será feito", onchange: ev => {
+    const v = ev.target.value; ev.target.value = ""; if (!v) return;
+    if (v === "__novo") { itensBox.append(linha()); itensBox.lastChild.querySelector("input").focus(); } else { const c = cat.find(x => x.id === v); if (c) itensBox.append(linha({ descricao: c.nome, qtd_centi: 100, valor_unit_centavos: c.preco_centavos })); }
+    somar(); } });
+  const pintarPick = () => pick.replaceChildren(h("option", { value: "", text: itensBox.children.length ? "+ Adicionar outro serviço…" : "Escolha o serviço…" }), ...cat.map(c => h("option", { value: c.id, text: `${c.nome} · ${formatarReais(c.preco_centavos)}` })), h("option", { value: "__novo", text: "＋ Serviço não cadastrado" }));
+  // Pagamento: as formas que a pessoa aceita (Ajustes) + condição; vira o texto de condições que o cliente vê.
+  const aceitas = (par.formas_pagamento || "pix").split(","), NOMES = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Cartão", transferencia: "Transferência", boleto: "Boleto" };
+  const escolhidas = new Set(aceitas), formasBox = h("div", { class: "chips", role: "group", "aria-label": "Formas de pagamento aceitas" });
+  const pintarFormas = () => formasBox.replaceChildren(...aceitas.map(k => h("button", { type: "button", class: "chip", "aria-pressed": String(escolhidas.has(k)), text: NOMES[k], onclick: () => { escolhidas.has(k) ? escolhidas.delete(k) : escolhidas.add(k); pintarFormas(); } })));
+  const conds = ["À vista", "50% na aprovação e 50% na entrega", "50% na aprovação e 50% em 30 dias", ...(aceitas.includes("cartao") && par.parcelas_max > 1 ? [`Cartão em até ${par.parcelas_max}x`] : []), "A combinar"];
+  const condSel = h("select", { class: "entrada", id: "o-con", "aria-label": "Condição de pagamento" }, base?.condicoes ? h("option", { value: "__manter", text: "Manter o texto atual" }) : null, conds.map(c => h("option", { value: c, text: c })));
+  const obsBox = h("div", { class: "campo" }, h("label", { for: "o-obs", text: "Observação para o cliente" }), h("textarea", { class: "entrada", id: "o-obs", maxlength: 1000, rows: 2 }));
+  const obsBtn = h("button", { class: "btn link", type: "button", text: "+ Observação para o cliente (opcional)", onclick: () => { obsBtn.hidden = true; obsBox.hidden = false; obsBox.querySelector("textarea").focus(); } });
   const f = h("form", { class: "form", novalidate: true },
-    campo("O que será feito", "o-tit", { maxlength: 100, value: base?.titulo || "", placeholder: "Ex.: Instalação de chuveiro" }),
+    h("div", { class: "campo" }, h("label", { for: "o-pick", text: "O que será feito" }), pick), itensBox,
     h("div", { class: "campo" }, h("label", { for: "o-cli", text: "Cliente" }), sel),
-    h("div", { class: "campo" }, h("span", { class: "rotulo-peq", text: "Serviços deste orçamento" }), itensBox, vazioItens,
-      h("div", { class: cat.length ? "grade2" : "" }, h("button", { class: "btn sec", type: "button", onclick: () => { itensBox.append(linha()); itensBox.lastChild.querySelector("input").focus(); somar(); } }, ic("plus"), "Serviço avulso"), addCat)),
     h("div", { class: "grade2" },
       campo("Desconto", "o-desc", { inputmode: "decimal", prefixo: "R$", value: base?.desconto_centavos ? reaisParaCampo(base.desconto_centavos) : "", placeholder: "0,00" }),
       campo("Válido até", "o-val", { type: "date", value: base?.validade || hojeMais(15), min: hojeMais(0), max: hojeMais(365) })),
     total,
-    campo("Observações (aparecem para o cliente)", "o-obs", { tipo: "textarea", maxlength: 1000 }),
-    campo("Condições (pagamento, garantia)", "o-con", { tipo: "textarea", maxlength: 500, placeholder: "Ex.: 50% na aprovação e 50% na entrega." }));
+    h("div", { class: "campo" }, h("span", { class: "rotulo-peq", text: "Como o cliente pode pagar" }), formasBox, condSel), obsBtn, obsBox);
   const ok = h("button", { class: "btn bloco", type: "submit", text: edit ? "Salvar alterações" : "Salvar rascunho" });
   f.append(erro, ok);
   const d = folha(edit ? "Editar orçamento" : "Novo orçamento", f);
   (base?.itens || []).forEach(i => itensBox.append(linha(i)));
-  document.getElementById("o-obs").value = base?.observacoes || ""; document.getElementById("o-con").value = base?.condicoes || "";
+  document.getElementById("o-obs").value = base?.observacoes || ""; obsBox.hidden = !base?.observacoes; obsBtn.hidden = !!base?.observacoes; pintarFormas(); pintarPick();
   if (base?.cliente_id) sel.value = base.cliente_id;
   f.addEventListener("input", somar); somar();
   f.addEventListener("submit", ev => { ev.preventDefault(); enviar(ok, erro, async () => {
     const dd = val("o-desc").trim() ? paraCentavos(val("o-desc")) : 0;
     if (dd == null) throw new Error("Desconto: use um valor como 20,00.");
-    const corpo = { titulo: val("o-tit"), cliente_id: val("o-cli") || undefined, cliente_nome: val("o-cli") ? undefined : base?.cliente_nome, cliente_whatsapp: val("o-cli") ? undefined : base?.cliente_whatsapp,
-      itens: lerItens(), desconto_centavos: dd, validade: val("o-val"), observacoes: val("o-obs"), condicoes: val("o-con"), custo_centavos: base?.custo_centavos || 0, imposto_bp: base?.imposto_bp || 0 };
+    const itens = lerItens(), nomes = itens.map(i => i.descricao.trim()), titulo = edit && base.titulo ? base.titulo : nomes[0] + (nomes.length > 1 ? ` + ${nomes.length - 1}` : "");
+    const forma = [...escolhidas].map(k => NOMES[k]).join(", "), condicoes = val("o-con") === "__manter" ? base.condicoes : `${forma ? "Pagamento: " + forma + ". " : ""}${val("o-con")}.`;
+    const corpo = { titulo, cliente_id: val("o-cli") || undefined, cliente_nome: val("o-cli") ? undefined : base?.cliente_nome, cliente_whatsapp: val("o-cli") ? undefined : base?.cliente_whatsapp,
+      itens, desconto_centavos: dd, validade: val("o-val"), observacoes: val("o-obs"), condicoes, custo_centavos: base?.custo_centavos || 0, imposto_bp: base?.imposto_bp || 0 };
     const r = await api(edit ? "/orcamentos/" + base.id : "/orcamentos", edit ? "PUT" : "POST", corpo);
     d.close(); await (recarregar || cx.aoSalvarOrc)?.(); aviso("Orçamento salvo."); cx.depoisDeSalvar?.(edit ? base.id : r.id);
   }); });
-  document.getElementById("o-tit").focus();
+  pick.focus();
 }
 export { detalhe as abrirDetalhe };

@@ -148,14 +148,15 @@ function telaPrimeiraVez() {
 }
 
 // ---------- casca ----------
-const ABAS = [["inicio", "Início", "home"], ["clientes", "Clientes", "users"], ["servicos", "Serviços", "work"], ["pagina", "Página", "globe"], ["ajustes", "Ajustes", "sliders"]];
-function casca(titulo, conteudo, fab, larga) {
+const ABAS = [["inicio", "Início", "home"], ["orcamentos", "Orçamentos", "doc"], ["clientes", "Clientes", "users"], ["pagina", "Página", "globe"], ["mais", "Mais", "sliders"]];
+const PAI = { calculadora: "orcamentos", servicos: "mais", ajustes: "mais" };
+function casca(titulo, conteudo, fab, larga, voltar) {
   raiz.replaceChildren(...[
-    h("header", { class: "topo" }, h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
+    h("header", { class: "topo" }, voltar ? h("button", { class: "btn sec mini", type: "button", "aria-label": "Voltar", onclick: () => { estado.aba = voltar; desenhar(); window.scrollTo(0, 0); } }, ic("voltar")) : h("div", { class: "marca", "aria-hidden": "true", text: "P" }), h("h1", { text: titulo })),
     h("main", { id: "principal", class: larga ? "larga" : null }, conteudo),
     fab ? h("button", { class: "btn fab", type: "button", onclick: fab[1] }, ic("plus"), fab[0]) : null,
     h("nav", { class: "nav", "aria-label": "Menu principal" }, ABAS.map(([id, nome, icone]) =>
-      h("button", { type: "button", "data-aba": id, "aria-current": estado.aba === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome, id === "pagina" && estado.eu.pedidos_novos ? h("span", { class: "selo-n", text: String(estado.eu.pedidos_novos) }) : null)))
+      h("button", { type: "button", "data-aba": id, "aria-current": (PAI[estado.aba] || estado.aba) === id ? "page" : null, onclick: () => { estado.aba = id; desenhar(); window.scrollTo(0, 0); } }, ic(icone), nome, id === "pagina" && estado.eu.pedidos_novos ? h("span", { class: "selo-n", text: String(estado.eu.pedidos_novos) }) : null)))
   ].filter(Boolean));
 }
 const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }), h("div", { class: "esq" })];
@@ -163,7 +164,7 @@ const esqueleto = () => [h("div", { class: "esq" }), h("div", { class: "esq" }),
 function desenhar() {
   if (!estado.eu) return telaAuth();
   if (!estado.eu.parametros.configurado) return telaPrimeiraVez();
-  ({ inicio: telaInicio, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, ajustes: telaAjustes })[estado.aba]();
+  ({ inicio: telaInicio, orcamentos: telaOrcamentos, calculadora: telaCalculadora, clientes: telaClientes, servicos: telaServicos, pagina: telaPagina, mais: telaMais, ajustes: telaAjustes })[estado.aba]();
 }
 
 function telaInicio() {
@@ -236,7 +237,7 @@ function formCliente(c) {
 async function carregarCatalogo() { try { estado.catalogo = (await api("/catalogo")).itens; } catch (e) { estado.catalogo = null; estado.erroCat = e.message; } }
 async function telaServicos() {
   const lista = h("div", { class: "lista", id: "lista-servicos" }, estado.catalogo ? null : esqueleto());
-  casca("Serviços", [h("p", { class: "muted", text: "Serviços de preço fixo que você repete: corte, diária, instalação padrão." }), lista], ["Novo serviço", () => formServico()]);
+  casca("Serviços", [h("p", { class: "muted", text: "Serviços de preço fixo que você repete: corte, diária, instalação padrão." }), lista], ["Novo serviço", () => formServico()], false, "mais");
   if (!estado.catalogo) await carregarCatalogo();
   if (estado.aba === "servicos") preencherServicos();
 }
@@ -296,10 +297,40 @@ async function telaPagina() {
     const no = await montarPagina({ h, ic, api, aviso, folha, negocio: estado.eu.negocio, catalogo: () => estado.catalogo || [], formatarReais,
       enviarImagem, pedidosNovos: estado.eu.pedidos_novos || 0, abaInicial: estado.abaPagina,
       setPedidosNovos: n => { estado.eu.pedidos_novos = n; document.querySelector(".nav .selo-n")?.remove(); if (n) document.querySelector('.nav button[data-aba="pagina"]')?.append(h("span", { class: "selo-n", text: String(n) })); },
-      recarregarClientes: () => carregarClientes() });
+      recarregarClientes: () => carregarClientes(),
+      criarOrcamento: async pedidoId => { const r = await api("/orcamentos", "POST", { pedido_id: pedidoId }); estado.aba = "orcamentos"; desenhar(); const m = await carregarOrc(); m.abrirDetalhe(ctxOrc(), r.id); } });
     estado.abaPagina = null;
     if (estado.aba === "pagina") casca("Minha página", no, null, true);
   } catch (e) { if (estado.aba === "pagina") casca("Minha página", h("div", { class: "erro", text: e.message }), null, true); }
+}
+
+// ---------- orçamentos e calculadora (módulo carregado só aqui) ----------
+let modOrc;
+const carregarOrc = () => (modOrc ||= import("/orcamentos.js"));
+function ctxOrc() {
+  const cx = { h, ic, api, aviso, folha, campo, val, enviar, eu: estado.eu, estado, recarregarAba: () => desenhar(), irPara: a => { estado.aba = a; desenhar(); window.scrollTo(0, 0); } };
+  cx.abrirForm = (base, rec) => carregarOrc().then(m => m.formOrcamento(cx, base, rec));
+  cx.novoOrcamento = base => cx.abrirForm(base);
+  cx.depoisDeSalvar = id => { if (estado.aba === "calculadora") { estado.aba = "orcamentos"; desenhar(); } };
+  return cx;
+}
+async function telaOrcamentos() {
+  casca("Orçamentos", esqueleto(), ["Novo orçamento", () => ctxOrc().novoOrcamento()]);
+  try {
+    const m = await carregarOrc(), cx = ctxOrc();
+    const no = await m.montarOrcamentos(cx);
+    if (estado.aba === "orcamentos") casca("Orçamentos", no, ["Novo orçamento", () => cx.novoOrcamento()]);
+    cx.abrirDetalhe = m.abrirDetalhe;
+  } catch (e) { if (estado.aba === "orcamentos") casca("Orçamentos", h("div", { class: "erro", text: e.message })); }
+}
+async function telaCalculadora() {
+  casca("Calculadora de preço", esqueleto(), null, false, "orcamentos");
+  try { const m = await carregarOrc(); if (estado.aba === "calculadora") casca("Calculadora de preço", m.montarCalculadora(ctxOrc()), null, false, "orcamentos"); }
+  catch (e) { if (estado.aba === "calculadora") casca("Calculadora de preço", h("div", { class: "erro", text: e.message }), null, false, "orcamentos"); }
+}
+function telaMais() {
+  const linha = (icone, t, sub, aba) => h("button", { class: "card item", type: "button", onclick: () => { estado.aba = aba; desenhar(); window.scrollTo(0, 0); } }, ic(icone), h("div", { class: "corpo" }, h("b", { text: t }), h("div", { class: "sub", text: sub })));
+  casca("Mais", [linha("calc", "Calculadora de preço", "Quanto cobrar para ter lucro", "calculadora"), linha("work", "Serviços de tabela", "Catálogo de preços fixos", "servicos"), linha("sliders", "Ajustes", "Seus números e sua conta", "ajustes")]);
 }
 
 // ---------- ajustes ----------
@@ -309,7 +340,7 @@ function telaAjustes() {
     h("section", { class: "card form" }, h("h2", { text: "Conta" }), h("p", { class: "muted", text: estado.eu.email }),
       h("button", { class: "btn sec bloco", type: "button", onclick: async () => { try { await api("/sair", "POST", {}); } catch {} estado.eu = null; csrf = ""; estado.clientes = estado.catalogo = null; desenhar(); } }, ic("out"), "Sair")),
     h("p", { class: "muted", text: NOME_APP + " · versão de desenvolvimento" })
-  ]);
+  ], null, false, "mais");
 }
 
 // ---------- início ----------

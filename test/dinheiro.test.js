@@ -21,3 +21,37 @@ test("valor da hora = ganho mensal ÷ horas produtivas", () => {
   assert.equal(valorHora(500000, 0), 0);
 });
 test("reaisParaCampo", () => assert.equal(reaisParaCampo(123450), "1234,50"));
+
+import { paraMinutos, calcular, lucroDoPreco, veredito, variacoes } from "../public/dinheiro.js";
+test("horas viram minutos", () => { assert.equal(paraMinutos("3"), 180); assert.equal(paraMinutos("2,5"), 150); assert.equal(paraMinutos("0,25"), 15); assert.equal(paraMinutos("-1"), null); assert.equal(paraMinutos("abc"), null); });
+// Conferido à mão: hora R$ 50,00; 3 h = 150,00; material 80,00; deslocamento 20,00 -> custo 250,00. Imposto 6 %, margem 20 %.
+// mínimo = 250 ÷ 0,94 = 265,957… -> 265,96;  sugerido = 250 ÷ 0,74 = 337,837… -> 337,84
+const E = { valorHoraC: 5000, minutos: 180, materiais: 8000, deslocamento: 2000, outros: 0, impostoBp: 600, margemBp: 2000 };
+test("calculadora: custo, preço mínimo e sugerido", () => {
+  const c = calcular(E);
+  assert.equal(c.maoDeObra, 15000); assert.equal(c.custo, 25000); assert.equal(c.minimo, 26596); assert.equal(c.sugerido, 33784);
+  assert.equal(calcular({ ...E, minutos: 150 }).maoDeObra, 12500);                    // 2,5 h
+});
+test("calculadora: lucro e margem do preço cobrado (imposto 6 % de 337,84 = 20,27)", () => {
+  const r = lucroDoPreco(33784, 25000, 600);
+  assert.equal(r.imposto, 2027); assert.equal(r.lucro, 6757); assert.equal(r.margemBp, 2000);
+  assert.equal(lucroDoPreco(26596, 25000, 600).lucro, 26596 - 1596 - 25000);          // no mínimo o lucro é ~0
+  assert.ok(lucroDoPreco(20000, 25000, 600).lucro < 0);                               // prejuízo aparece negativo
+});
+test("calculadora: veredito verde, amarelo, vermelho", () => {
+  assert.equal(veredito(33784, 26596, 33784), "verde"); assert.equal(veredito(40000, 26596, 33784), "verde");
+  assert.equal(veredito(30000, 26596, 33784), "amarelo"); assert.equal(veredito(26596, 26596, 33784), "amarelo");
+  assert.equal(veredito(26595, 26596, 33784), "vermelho");
+});
+test("calculadora: imposto + margem >= 100 % bloqueia; custo zero não quebra", () => {
+  assert.ok(calcular({ ...E, impostoBp: 6000, margemBp: 4000 }).bloqueado);
+  const z = calcular({ valorHoraC: 5000, minutos: 0, impostoBp: 0, margemBp: 2000 }); assert.equal(z.minimo, 0); assert.equal(z.sugerido, 0);
+});
+// Onde melhorar, à mão com preço 337,84: material -10 % = -8,00 de custo = +8,00 de lucro; horas -10 % (2,7 h = 135,00) = +15,00;
+// preço +10 % = 371,62 -> imposto 22,30 -> lucro 99,32 (era 67,57) = +31,75
+test("onde melhorar: variação de 10 %", () => {
+  const v = Object.fromEntries(variacoes(E, 33784).map(x => [x.campo + x.rotulo, x.delta]));
+  assert.equal(v.materiaismenos, 800); assert.equal(v.horasmenos, 1500); assert.equal(v.materiaismais, -800);
+  assert.equal(v.precomais, 3175);
+  assert.ok(v.precomenos < 0);
+});

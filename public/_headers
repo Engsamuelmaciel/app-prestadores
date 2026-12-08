@@ -31,3 +31,11 @@
   Cache-Control: no-cache
 /imagem.js
   Cache-Control: no-cache
+/orcamento.html
+  Cache-Control: no-cache
+/orcamento.js
+  Cache-Control: no-cache
+/orcamento.css
+  Cache-Control: no-cache
+/orcamentos.js
+  Cache-Control: no-cache

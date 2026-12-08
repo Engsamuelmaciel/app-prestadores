@@ -73,3 +73,7 @@ export const email = v => {
   if (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new HttpError("E-mail inválido.");
   return e;
 };
+
+// Data de hoje no Brasil (UTC-3, sem horário de verão): evita virar o dia 3 h antes
+export const hojeBR = (deslocDias = 0) => new Date(Date.now() - 3 * 3600_000 + deslocDias * 86400_000).toISOString().slice(0, 10);
+export const dataIso = (v, rotulo = "Data") => { const t = String(v ?? ""); const d = new Date(t + "T00:00:00Z"); if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || isNaN(d) || d.toISOString().slice(0, 10) !== t) throw new HttpError(`${rotulo}: data inválida.`); return t; };

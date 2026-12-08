@@ -6,7 +6,7 @@ import { prepararImagem } from "/imagem.js";
 const novoId = () => Math.random().toString(36).slice(2, 8);
 const copia = (o) => JSON.parse(JSON.stringify(o));
 
-export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo, formatarReais, enviarImagem, pedidosNovos, setPedidosNovos, recarregarClientes, abaInicial }) {
+export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo, formatarReais, enviarImagem, pedidosNovos, setPedidosNovos, recarregarClientes, abaInicial, criarOrcamento }) {
   const d = await api("/vitrine");
   const s = { slug: d.slug || d.sugestao, cfg: d.rascunho, aba: abaInicial || "conteudo", no_ar: d.no_ar, alterado: !!d.alterado, status: "salvo", erroSlug: "" };
   const raiz = h("div", { class: "pg" });
@@ -194,6 +194,7 @@ export async function montarPagina({ h, ic, api, aviso, folha, negocio, catalogo
           p.fotos.length ? h("div", { class: "pg-fotos" }, p.fotos.map((f) => h("a", { href: "/api/pedidos/img/" + f, target: "_blank", rel: "noopener" }, h("img", { src: "/api/pedidos/img/" + f, alt: "Foto do pedido", loading: "lazy" })))) : null,
           h("div", { class: "pg-botoes" },
             h("a", { class: "btn", target: "_blank", rel: "noopener noreferrer", href: `https://wa.me/55${p.whatsapp}?text=${encodeURIComponent(`Olá, ${p.nome}! Recebi seu pedido de orçamento e já te respondo.`)}`, onclick: () => { if (p.status === "novo") mudar(p.id, "visto"); } }, ic("chat"), "Chamar no WhatsApp"),
+            h("button", { class: "btn sec", type: "button", onclick: async () => { try { await criarOrcamento(p.id); } catch (e) { aviso(e.message); } } }, "Criar orçamento"),
             !p.cliente_id ? h("button", { class: "btn sec", type: "button", onclick: async () => { try { await api(`/pedidos/${p.id}/cliente`, "POST", {}); recarregarClientes(); aviso("Cliente cadastrado."); await carregar(); } catch (e) { aviso(e.message); } } }, "Salvar como cliente") : null,
             p.status === "novo" ? h("button", { class: "btn link", type: "button", onclick: () => mudar(p.id, "visto") }, "Marcar como visto") : null,
             p.status === "descartado" ? h("button", { class: "btn link", type: "button", onclick: () => mudar(p.id, "novo") }, "Reabrir") : p.status !== "convertido" ? h("button", { class: "btn link", type: "button", onclick: () => mudar(p.id, "descartado") }, "Descartar") : null)))

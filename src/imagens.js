@@ -83,6 +83,17 @@ export async function pedidoPublico(req, env, slug, lim) {
   return json({ ok: true, id }, 201);
 }
 
+// vira cliente (uma vez só) e marca o pedido como convertido
+export async function converterEmCliente(db, neg, ped) {
+  if (ped.cliente_id) return ped.cliente_id;
+  const cid = uuid();
+  await db.batch([
+    db.prepare("INSERT INTO clientes(id,negocio_id,nome,whatsapp,observacoes) VALUES(?,?,?,?,?)").bind(cid, neg, ped.nome, ped.whatsapp, ("Pedido de orçamento: " + ped.descricao).slice(0, 500)),
+    db.prepare("UPDATE pedidos_orcamento SET status='convertido', cliente_id=?, atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND negocio_id=?").bind(cid, ped.id, neg),
+  ]);
+  return cid;
+}
+
 // ---- do prestador (sessão válida; tudo filtrado por negocio_id) ----
 export async function rotasImagens(req, env, s, p, url) {
   const db = env.DB, neg = s.negocio_id;
@@ -117,12 +128,7 @@ export async function rotasImagens(req, env, s, p, url) {
     const ped = await db.prepare("SELECT * FROM pedidos_orcamento WHERE id=? AND negocio_id=?").bind(m[1], neg).first();
     if (!ped) throw new HttpError("Pedido não encontrado.", 404);
     if (ped.cliente_id) return json({ ok: true, id: ped.cliente_id });
-    const cid = uuid();
-    await db.batch([
-      db.prepare("INSERT INTO clientes(id,negocio_id,nome,whatsapp,observacoes) VALUES(?,?,?,?,?)").bind(cid, neg, ped.nome, ped.whatsapp, ("Pedido de orçamento: " + ped.descricao).slice(0, 500)),
-      db.prepare("UPDATE pedidos_orcamento SET status='convertido', cliente_id=?, atualizado_em=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND negocio_id=?").bind(cid, ped.id, neg),
-    ]);
-    return json({ ok: true, id: cid }, 201);
+    return json({ ok: true, id: await converterEmCliente(db, neg, ped) }, 201);
   }
   throw new HttpError("Não encontrado.", 404);
 }

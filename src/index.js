@@ -1,4 +1,5 @@
 import { rotasVitrine, dadosPublicos, paginaPublica } from "./vitrine.js";
+import { rotasOrcamentos, orcamentoPublico, responderPublico } from "./orcamentos.js";
 import { rotasImagens, imagemPublica, fotoPedidoPublica, pedidoPublico } from "./imagens.js";
 import { json, HttpError, lerJson, texto, inteiro, whatsapp, email, hashSenha, conferirSenha, token, sha256, agora, iguais } from "./util.js";
 
@@ -215,6 +216,10 @@ export default {
     const url = new URL(req.url), p = url.pathname;
     let v;
     if (req.method === "GET" && (v = /^\/v\/([a-z0-9-]{3,30})\/?$/.exec(p))) return paginaPublica(req, env, v[1]);
+    if (req.method === "GET" && /^\/o\/[a-f0-9]{64}$/.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(new URL("/orcamento.html", req.url)));
+      return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+    }
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       const escrita = !["GET", "HEAD"].includes(req.method);
@@ -226,6 +231,8 @@ export default {
       const lim = { bloqueado, registrar, ip };
       if (req.method === "GET" && (v = /^\/api\/img\/([a-f0-9]{32})$/.exec(p))) return await imagemPublica(env, v[1]);
       if (req.method === "POST" && (v = /^\/api\/p\/([a-z0-9-]{3,30})\/(foto|pedido)$/.exec(p))) return await (v[2] === "foto" ? fotoPedidoPublica : pedidoPublico)(req, env, v[1], lim);
+      if (req.method === "GET" && (v = /^\/api\/o\/([a-f0-9]{64})$/.exec(p))) return await orcamentoPublico(env.DB, v[1]);
+      if (req.method === "POST" && (v = /^\/api\/o\/([a-f0-9]{64})\/responder$/.exec(p))) return await responderPublico(req, env, v[1], lim);
       if (PUBLICAS[p]) {
         if (req.method !== "POST") throw new HttpError("Método não permitido.", 405);
         return await PUBLICAS[p](req, env);
@@ -245,6 +252,7 @@ export default {
       if ((m = /^\/api\/clientes(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await clientes(req, db, s, m[1], url);
       if ((m = /^\/api\/catalogo(?:\/([0-9a-f-]{36}))?$/.exec(p))) return await catalogo(req, db, s, m[1], url);
       if (p.startsWith("/api/vitrine")) return await rotasVitrine(req, db, s, p, env);
+      if (p.startsWith("/api/orcamentos")) return await rotasOrcamentos(req, db, s, p, url);
       if (p === "/api/imagens" || p.startsWith("/api/pedidos")) return await rotasImagens(req, env, s, p, url);
       if (p === "/api/categorias") return await categorias(req, db, s);
       throw new HttpError("Não encontrado.", 404);
